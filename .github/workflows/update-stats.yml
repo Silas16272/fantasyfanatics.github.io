@@ -1,0 +1,70 @@
+name: Update NFL season stats
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - ".github/workflows/update-stats.yml"
+  schedule:
+    - cron: "20 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-stats:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out site
+        uses: actions/checkout@v4
+      - name: Download and prepare 2026 season stats
+        run: |
+          curl -L --fail --retry 3 "https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_reg_2026.csv" -o /tmp/stats.csv
+          python - <<'PY'
+          import csv, json
+          fields = {
+              "passingYards": "passing_yards",
+              "passingTouchdowns": "passing_tds",
+              "interceptions": "passing_interceptions",
+              "rushingYards": "rushing_yards",
+              "rushingTouchdowns": "rushing_tds",
+              "receivingYards": "receiving_yards",
+              "receivingTouchdowns": "receiving_tds",
+              "receptions": "receptions",
+              "gamesPlayed": "games",
+              "fantasyPointsPpr": "fantasy_points_ppr",
+              "fieldGoalsMade": "fg_made",
+              "extraPointsMade": "pat_made",
+          }
+          out = {}
+          with open("/tmp/stats.csv", newline="", encoding="utf-8") as f:
+              for row in csv.DictReader(f):
+                  name = (row.get("player_display_name") or row.get("player_name") or "").strip()
+                  if not name:
+                      continue
+                  item = {"name": name}
+                  for dest, source in fields.items():
+                      try: item[dest] = float(row.get(source) or 0)
+                      except (TypeError, ValueError): item[dest] = 0
+                  item["fumblesLost"] = sum(float(row.get(k) or 0) for k in (
+                      "sack_fumbles_lost", "rushing_fumbles_lost", "receiving_fumbles_lost"
+                  ))
+                  out[name.casefold()] = item
+          payload = {"season": 2026, "source": "nflverse stats_player_reg_2026.csv", "updated": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(), "players": list(out.values())}
+          with open("stats.json", "w", encoding="utf-8") as f:
+              json.dump(payload, f, separators=(",", ":"))
+          print(f"Prepared stats for {len(out)} players")
+          PY
+      - name: Publish stats file
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stats.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update 2026 NFL season stats"
+            git push
+          else
+            echo "Season stats are already current."
+          fi
