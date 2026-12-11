@@ -19,6 +19,48 @@ jobs:
     steps:
       - name: Check out site
         uses: actions/checkout@v4
+      - name: Build full active NFL roster
+        run: |
+          curl -L --fail --retry 3 "https://github.com/nflverse/nflverse-data/releases/download/rosters/roster_2026.csv" -o /tmp/roster.csv
+          python - <<'PY'
+          import csv, json, re
+          from datetime import datetime, timezone
+          players = {}
+          with open("/tmp/roster.csv", newline="", encoding="utf-8") as f:
+              for row in csv.DictReader(f):
+                  status = (row.get("status") or "").strip().upper()
+                  if status != "ACT":
+                      continue
+                  name = (row.get("full_name") or row.get("football_name") or "").strip()
+                  team = (row.get("team") or "").strip().upper()
+                  position = (row.get("position") or "").strip().upper()
+                  if not name or not team or not position:
+                      continue
+                  gsis = (row.get("gsis_id") or "").strip()
+                  espn = (row.get("espn_id") or "").strip()
+                  stable_id = gsis or espn or re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+                  players[stable_id] = {
+                      "id": stable_id,
+                      "name": name,
+                      "team": team,
+                      "position": position,
+                      "jersey": (row.get("jersey_number") or "").strip(),
+                      "espnId": espn
+                  }
+          roster = sorted(players.values(), key=lambda p: (p["team"], p["position"], p["name"].casefold()))
+          if len(roster) < 1200:
+              raise SystemExit(f"Roster unexpectedly small ({len(roster)}); refusing to replace existing roster.")
+          payload = {
+              "season": 2026,
+              "source": "nflverse roster_2026.csv; status ACT",
+              "sourceUpdated": datetime.now(timezone.utc).isoformat(),
+              "count": len(roster),
+              "players": roster
+          }
+          with open("players.json", "w", encoding="utf-8") as f:
+              json.dump(payload, f, separators=(",", ":"), ensure_ascii=False)
+          print(f"Prepared {len(roster)} active NFL players across {len(set(p['team'] for p in roster))} teams.")
+          PY
       - name: Download and prepare 2026 season stats
         run: |
           curl -L --fail --retry 3 "https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_reg_2026.csv" -o /tmp/stats.csv
