@@ -63,9 +63,11 @@ footer{text-align:center;color:var(--muted);padding:30px;font-size:12px}
 <section id="startsit" class="hidden">
 <div class="section-title"><h2>Start or Sit</h2><span class="pill">2026 · PPR</span></div>
 <p class="muted">Compare two players at the same position. The recommendation uses recorded 2026 season production and PPR points per game. Matchup, injury and projected-point data are not included yet, so they will not be guessed.</p>
-<div class="card">
- <label for="ssPosition" class="muted">Position</label><select id="ssPosition" onchange="populateStartSitPlayers()"><option value="QB">Quarterback</option><option value="RB">Running back</option><option value="WR">Wide receiver</option><option value="TE">Tight end</option><option value="K">Kicker</option><option value="DST">Team defense (D/ST)</option></select>
- <div class="grid"><div><label for="ssPlayerA" class="muted">Player 1</label><select id="ssPlayerA" onchange="clearStartSitResult()"><option value="">Choose a player…</option></select></div><div><label for="ssPlayerB" class="muted">Player 2</label><select id="ssPlayerB" onchange="clearStartSitResult()"><option value="">Choose a player…</option></select></div></div>
+<div class="card trade-search-card"><h3>Find players</h3>
+ <label for="ssPosition" class="muted">Position filter</label><select id="ssPosition" onchange="renderStartSitSearch()"><option value="">All positions</option><option value="QB">Quarterback</option><option value="RB">Running back</option><option value="WR">Wide receiver</option><option value="TE">Tight end</option><option value="K">Kicker</option><option value="DST">Team defense (D/ST)</option></select>
+ <input id="startSitSearch" type="search" placeholder="Type a player name…" autocomplete="off" oninput="renderStartSitSearch()">
+ <div id="startSitSearchResults" class="trade-search-results"><span class="muted">Start typing a player name to add them to your comparison.</span></div>
+ <div class="grid"><div class="card"><h3>Player 1</h3><div id="ssPlayerA" class="muted">No player selected</div></div><div class="card"><h3>Player 2</h3><div id="ssPlayerB" class="muted">No player selected</div></div></div>
  <button class="action" type="button" onclick="analyzeStartSit()">Who should I start?</button><div id="startSitResult" aria-live="polite"></div>
 </div></section>
 <section id="trades" class="hidden"><div class="section-title"><h2>Trade Analyzer</h2></div><p class="muted">Compare players using RotoTrade Redraft PPR values. Unlisted players show N/A.</p>
@@ -125,7 +127,7 @@ async function loadData(force){
   players=(data.players||[]).map(p=>({id:p.id||p.espnId||('player-'+String(p.name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-')),photoId:p.espnId||'',displayName:p.name,fullName:p.name,teamAbbr:p.team,teamName:teamNames[p.team]||p.team,position:{abbreviation:p.position||'Other'},jersey:p.jersey||'',stats:{},ppr:0,hasStats:false,statsPending:true,grade:null}));
   if(!players.length)throw new Error('The built-in roster file is empty.');
   players.forEach(p=>p.grade=getRotoGrade(p));
-  populateStartSitPlayers();
+  renderStartSitSearch();
   give=[];get=[];
   renderPlayers();renderHome();setupSelects();renderTrade();
   if(status)status.textContent='Loaded '+players.length+' roster players. Loading 2026 season PPR points separately…';
@@ -229,13 +231,32 @@ function openPlayerProfile(id){
 }
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closePlayerProfile();});
 
+let startSitA=null,startSitB=null;
 function clearStartSitResult(){const box=document.getElementById('startSitResult');if(box)box.innerHTML='';}
-function populateStartSitPlayers(){
- const pos=document.getElementById('ssPosition')?.value||'QB';
- const selects=['ssPlayerA','ssPlayerB'].map(id=>document.getElementById(id));
- const previous=selects.map(el=>el?.value||'');
- const options=players.filter(p=>(p.position?.abbreviation||'')===pos).sort((a,b)=>(a.displayName||'').localeCompare(b.displayName||''));
- selects.forEach((el,i)=>{if(!el)return;el.innerHTML='<option value="">Choose a player…</option>'+options.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.displayName||p.fullName)+' · '+esc(p.teamAbbr)+'</option>').join('');if(options.some(p=>String(p.id)===previous[i]))el.value=previous[i];});
+function renderStartSitSearch(){
+ const input=document.getElementById('startSitSearch'),box=document.getElementById('startSitSearchResults');
+ if(!input||!box)return;
+ const q=input.value.trim().toLowerCase(),pos=document.getElementById('ssPosition')?.value||'';
+ if(!q){box.innerHTML='<span class="muted">Start typing a player name to add them to your comparison.</span>';return;}
+ const matches=players.filter(p=>(!pos||p.position?.abbreviation===pos)&&['QB','RB','WR','TE','K','DST'].includes(p.position?.abbreviation)&&String(p.displayName||p.fullName||'').toLowerCase().includes(q)).slice(0,12);
+ box.innerHTML=matches.length?matches.map(p=>'<div class="trade-search-row"><span><b>'+esc(p.displayName||p.fullName)+'</b> <span class="muted">'+esc(p.teamAbbr)+' · '+esc(p.position.abbreviation)+'</span></span><div class="trade-search-actions"><button type="button" onclick="selectStartSitPlayer(1,\''+esc(p.id)+'\')">Choose as Player 1</button><button type="button" onclick="selectStartSitPlayer(2,\''+esc(p.id)+'\')">Choose as Player 2</button></div></div>').join(''):'<span class="muted">No matching players found.</span>';
+}
+function startSitSelectionMarkup(p,slot){
+ if(!p)return 'No player selected';
+ return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span><b>'+esc(p.displayName||p.fullName)+'</b><br><span class="muted">'+esc(p.teamAbbr)+' · '+esc(p.position.abbreviation)+'</span></span><button type="button" onclick="removeStartSitPlayer('+slot+')">Remove</button></div>';
+}
+function selectStartSitPlayer(slot,id){
+ const p=players.find(x=>String(x.id)===String(id));if(!p)return;
+ const other=slot===1?startSitB:startSitA;
+ if(other&&String(other.id)===String(p.id)){const box=document.getElementById('startSitResult');if(box)box.innerHTML='<div class="result">Choose two different players.</div>';return;}
+ if(slot===1)startSitA=p;else startSitB=p;
+ document.getElementById('ssPlayerA').innerHTML=startSitSelectionMarkup(startSitA,1);
+ document.getElementById('ssPlayerB').innerHTML=startSitSelectionMarkup(startSitB,2);
+ clearStartSitResult();
+}
+function removeStartSitPlayer(slot){
+ if(slot===1)startSitA=null;else startSitB=null;
+ document.getElementById(slot===1?'ssPlayerA':'ssPlayerB').innerHTML='No player selected';
  clearStartSitResult();
 }
 function startSitStatLines(p){
@@ -249,11 +270,8 @@ function startSitStatLines(p){
  return lines.join('<br>');
 }
 function analyzeStartSit(){
- const a=players.find(p=>String(p.id)===String(document.getElementById('ssPlayerA')?.value));
- const b=players.find(p=>String(p.id)===String(document.getElementById('ssPlayerB')?.value));
- const box=document.getElementById('startSitResult');if(!box)return;
- if(!a||!b){box.innerHTML='<div class="result">Choose two players to compare.</div>';return;}
- if(a.id===b.id){box.innerHTML='<div class="result">Choose two different players.</div>';return;}
+ const a=startSitA,b=startSitB,box=document.getElementById('startSitResult');if(!box)return;
+ if(!a||!b){box.innerHTML='<div class="result">Search for and select two players first.</div>';return;}
  const pos=a.position?.abbreviation;
  if(pos!==(b.position?.abbreviation)){box.innerHTML='<div class="result">Choose players at the same position.</div>';return;}
  if(pos==='DST'){box.innerHTML='<div class="result"><b>D/ST comparison coming next.</b><br>The current season stats feed does not include team-defense fantasy scoring, sacks, turnovers or points allowed. I will not make up a defensive recommendation.</div>';return;}
