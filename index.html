@@ -103,8 +103,27 @@ const ROTOTRADE_VALUES=[["J. Allen",48.2],["J. Burrow",41.9],["B. Purdy",34.5],[
 const ROTO_YES_GIF='https://media1.tenor.com/m/WgPc3w6KwbUAAAAd/reaction-yes.gif';
 const ROTO_NO_GIF='https://media1.tenor.com/m/R97P6BFQcKYAAAAd/no-reaction.gif';
 function rotoKey(name){let a=String(name||'').replace(/\./g,'').split(/\s+/).filter(Boolean);return a.length>1?(a[0][0]+'. '+a.slice(1).join(' ')).toLowerCase():'';}
-const ROTO_MAP=(()=>{let m=new Map(),duplicates=new Set();for(const x of ROTOTRADE_VALUES){let k=rotoKey(x[0]);if(m.has(k))duplicates.add(k);else m.set(k,x[1]);}for(const k of duplicates)m.delete(k);return m;})();
-function getRotoGrade(p){let k=rotoKey(p.displayName||p.fullName);return ROTO_MAP.has(k)?ROTO_MAP.get(k):null;}
+const ROTO_BY_POSITION=(()=>{
+ const firstRB=ROTOTRADE_VALUES.findIndex(x=>x[0]==='J. Gibbs');
+ const firstWR=ROTOTRADE_VALUES.findIndex(x=>x[0]==='J. Smith-Njigba');
+ const firstTE=ROTOTRADE_VALUES.findIndex(x=>x[0]==='B. Bowers');
+ const ranges={QB:[0,firstRB],RB:[firstRB,firstWR],WR:[firstWR,firstTE],TE:[firstTE,ROTOTRADE_VALUES.length]};
+ const maps={};
+ for(const [pos,[start,end]] of Object.entries(ranges)){
+  const map=new Map();
+  for(const x of ROTOTRADE_VALUES.slice(start,end)){
+   const key=rotoKey(x[0]);
+   if(key&&!map.has(key))map.set(key,x[1]);
+  }
+  maps[pos]=map;
+ }
+ return maps;
+})();
+function getRotoGrade(p){
+ const pos=p.position&&p.position.abbreviation;
+ const map=ROTO_BY_POSITION[pos],key=rotoKey(p.displayName||p.fullName);
+ return map&&map.has(key)?map.get(key):null;
+}
 const NFL_TEAMS=[['1','ATL','Atlanta Falcons'],['2','BUF','Buffalo Bills'],['3','CHI','Chicago Bears'],['4','CIN','Cincinnati Bengals'],['5','CLE','Cleveland Browns'],['6','DAL','Dallas Cowboys'],['7','DEN','Denver Broncos'],['8','DET','Detroit Lions'],['9','GB','Green Bay Packers'],['10','TEN','Tennessee Titans'],['11','IND','Indianapolis Colts'],['12','KC','Kansas City Chiefs'],['13','LV','Las Vegas Raiders'],['14','LAR','Los Angeles Rams'],['15','MIA','Miami Dolphins'],['16','MIN','Minnesota Vikings'],['17','NE','New England Patriots'],['18','NO','New Orleans Saints'],['19','NYG','New York Giants'],['20','NYJ','New York Jets'],['21','PHI','Philadelphia Eagles'],['22','ARI','Arizona Cardinals'],['23','PIT','Pittsburgh Steelers'],['24','LAC','Los Angeles Chargers'],['25','SF','San Francisco 49ers'],['26','SEA','Seattle Seahawks'],['27','TB','Tampa Bay Buccaneers'],['28','WAS','Washington Commanders'],['29','CAR','Carolina Panthers'],['30','JAX','Jacksonville Jaguars'],['33','BAL','Baltimore Ravens'],['34','HOU','Houston Texans']].map(([id,abbreviation,displayName])=>({id,abbreviation,displayName,name:displayName}));
 function showPage(page,btn){document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));document.getElementById(page).classList.remove('hidden');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));if(btn)btn.classList.add('active');}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
