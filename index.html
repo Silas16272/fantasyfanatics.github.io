@@ -34,7 +34,7 @@ footer{text-align:center;color:var(--muted);padding:30px;font-size:12px}
 </head>
 <body>
 <header><div><div class="logo">FANTASY <span>FANATICS</span></div><div class="tag">DOMINATE YOUR LEAGUE.</div></div>
-<nav><button class="active" onclick="showPage('home',this)">Home</button><button onclick="showPage('players',this)">Players</button><button onclick="showPage('news',this)">NFL News</button><button onclick="showPage('trades',this)">Trade Analyzer</button><button onclick="showPage('grades',this)">Team Grades</button></nav></header>
+<nav><button class="active" onclick="showPage('home',this)">Home</button><button onclick="showPage('players',this)">Players</button><button onclick="showPage('news',this)">NFL News</button><button onclick="showPage('trades',this)">Trade Analyzer</button></nav></header>
 <main>
 <section id="home">
 <div class="hero"><small>THE ULTIMATE NFL FANTASY HUB</small><h1>MAKE EVERY<br><span class="blue">MOVE COUNT.</span></h1>
@@ -65,7 +65,7 @@ footer{text-align:center;color:var(--muted);padding:30px;font-size:12px}
 <div class="grid"><div class="card"><h3>Your Team Gets</h3><input id="giveSelect" list="givePlayers" placeholder="Type a player name…" autocomplete="off"><datalist id="givePlayers"></datalist><button type="button" onclick="addPlayer('give')">Add Player +</button><div id="giveList" class="muted" style="margin-top:15px">No players added</div><h3 id="giveTotal" class="gold">Total: 0</h3></div>
 <div class="card"><h3>Your Team Gives</h3><input id="getSelect" list="getPlayers" placeholder="Type a player name…" autocomplete="off"><datalist id="getPlayers"></datalist><button type="button" onclick="addPlayer('get')">Add Player +</button><div id="getList" class="muted" style="margin-top:15px">No players added</div><h3 id="getTotal" class="gold">Total: 0</h3></div></div>
 <button class="action" onclick="analyzeTrade()">Analyze Trade</button><div id="tradeResult"></div></section>
-<section id="grades" class="hidden"><div class="section-title"><h2>Team Grades</h2></div><div class="card"><h3>Evaluate Your Fantasy Team</h3><p class="muted">Enter your team's average player rating to see a sample evaluation.</p><label for="teamGrade">Average player rating (0–99)</label><input type="number" id="teamGrade" min="0" max="99" placeholder="Example: 85"><button class="action" onclick="gradeTeam()">Grade My Team</button><div id="teamResult"></div></div></section>
+
 </main>
 <div class="profile-overlay" id="playerProfile" role="dialog" aria-modal="true" aria-labelledby="profileName" onclick="if(event.target===this)closePlayerProfile()">
  <div class="profile-panel">
@@ -141,14 +141,14 @@ function parseCsvLine(line){let out=[],v='',q=false;for(let i=0;i<line.length;i+
 async function loadSeasonStats(){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
  try{
-  const response=await fetch('./stats.json?updated=20261211',{cache:'no-store',signal:controller.signal});
+  const statsUrl=new URL('/fantasyfanatics.github.io/stats.json?v=20261211',window.location.origin);const response=await fetch(statsUrl.toString(),{cache:'no-store',signal:controller.signal});
   if(!response.ok)throw new Error('Season stats file returned '+response.status);
   const data=await response.json();
-  const rows=new Map((data.players||[]).map(r=>[String(r.name||'').toLowerCase().replace(/[^a-z0-9]/g,''),r]));
+  const normalizeName=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');const rows=new Map((data.players||[]).map(r=>[normalizeName(r.name),r]));
   if(!rows.size)throw new Error('Season stats file is empty.');
   let matched=0;
   for(const p of players){
-   const key=String(p.displayName||'').toLowerCase().replace(/[^a-z0-9]/g,''),r=rows.get(key);
+   const key=normalizeName(p.displayName||p.fullName),r=rows.get(key);
    p.statsPending=false;
    if(!r)continue;
    p.stats={
@@ -166,16 +166,16 @@ async function loadSeasonStats(){
  finally{clearTimeout(timeout);}
 }
 function statSummary(p){
- const s=p.stats||{},pos=p.position.abbreviation;
+ const s=p.stats||{},pos=p.position.abbreviation,fmt=v=>num(v).toLocaleString();
  if(!p.hasStats)return p.statsPending?'Season stats loading':'No season stats recorded';
- const passY=statVal(s,['passingYards']),passTD=statVal(s,['passingTouchdowns']),ints=statVal(s,['interceptions']);
- const rushY=statVal(s,['rushingYards']),rushTD=statVal(s,['rushingTouchdowns']);
- const rec=statVal(s,['receptions']),recY=statVal(s,['receivingYards']),recTD=statVal(s,['receivingTouchdowns']);
- if(pos==='QB')return passY.toLocaleString()+' pass yds · '+passTD+' pass TD · '+rushY.toLocaleString()+' rush yds · '+rushTD+' rush TD · '+ints+' INT';
- if(pos==='RB')return rushY.toLocaleString()+' rush yds · '+rushTD+' rush TD · '+rec+' rec · '+recY.toLocaleString()+' rec yds · '+recTD+' rec TD';
- if(pos==='WR'||pos==='TE')return rec+' rec · '+recY.toLocaleString()+' yds · '+recTD+' TD · '+rushY.toLocaleString()+' rush yds';
- if(pos==='K')return statVal(s,['fieldGoalsMade'])+' FG · '+statVal(s,['extraPointsMade'])+' XP';
- return '2026 PPR: '+p.ppr.toFixed(1);
+ const passY=fmt(s.passingYards),passTD=fmt(s.passingTouchdowns),ints=fmt(s.interceptions);
+ const rushY=fmt(s.rushingYards),rushTD=fmt(s.rushingTouchdowns);
+ const rec=fmt(s.receptions),recY=fmt(s.receivingYards),recTD=fmt(s.receivingTouchdowns);
+ if(pos==='QB')return passY+' pass yds · '+passTD+' pass TD · '+rushY+' rush yds · '+rushTD+' rush TD · '+ints+' INT';
+ if(pos==='RB')return rushY+' rush yds · '+rushTD+' rush TD · '+rec+' rec · '+recY+' rec yds · '+recTD+' rec TD';
+ if(pos==='WR'||pos==='TE')return rec+' rec · '+recY+' yds · '+recTD+' TD · '+rushY+' rush yds';
+ if(pos==='K')return fmt(s.fieldGoalsMade)+' FG · '+fmt(s.extraPointsMade)+' XP';
+ return '2026 PPR: '+num(p.ppr).toFixed(1);
 }
 function renderHome(){document.getElementById('activeCount').textContent=players.length||'—';document.getElementById('skillCount').textContent=players.filter(p=>['QB','RB','WR','TE','K'].includes(p.position.abbreviation)).length||'—';let top=players.filter(p=>p.grade!=null).sort((a,b)=>b.grade-a.grade).slice(0,4);document.getElementById('featured').innerHTML=top.map(p=>'<div class="card" role="button" tabindex="0" data-player-id="'+p.id+'" onclick="openPlayerProfile(this.dataset.playerId)" onkeydown="if(event.key==&quot;Enter&quot;||event.key==&quot; &quot;)openPlayerProfile(this.dataset.playerId)" style="cursor:pointer"><div class="player"><div class="player-cell"><img class="player-photo large" src="'+playerPhoto(p)+'" alt="'+esc(p.displayName||p.fullName)+'" loading="lazy" onerror="fallbackPhoto(this)"><div><b>'+esc(p.displayName||p.fullName)+'</b><div class="muted">'+esc(p.teamAbbr)+' · '+esc(p.position.abbreviation)+'</div></div></div><div class="grade">'+(p.grade==null?'N/A':p.grade.toFixed(1))+'</div></div><div class="muted">'+esc(statSummary(p))+'</div></div>').join('')||'<div class="card muted">Player grades will appear after roster data loads.</div>';}
 function renderPlayers(){let q=(document.getElementById('search')?.value||'').toLowerCase(),pos=document.getElementById('positionFilter')?.value||'',team=document.getElementById('teamFilter')?.value||'';let list=players.filter(p=>{let ppos=p.position.abbreviation||'Other';return (!q||((p.displayName||p.fullName||'').toLowerCase().includes(q)||(p.teamName||'').toLowerCase().includes(q)||(p.teamAbbr||'').toLowerCase().includes(q)))&&(!pos||ppos===pos)&&(!team||p.teamAbbr===team);}).sort((a,b)=>(b.grade||0)-(a.grade||0));let body=document.getElementById('playerRows');if(!body)return;body.innerHTML=list.map(p=>'<tr class="player-row" tabindex="0" role="button" data-player-id="'+p.id+'" aria-label="View '+esc(p.displayName||p.fullName)+' profile" onclick="openPlayerProfile(this.dataset.playerId)" onkeydown="if(event.key==&quot;Enter&quot;||event.key==&quot; &quot;)openPlayerProfile(this.dataset.playerId)"><td><div class="player-cell"><img class="player-photo" src="'+playerPhoto(p)+'" alt="'+esc(p.displayName||p.fullName)+'" loading="lazy" onerror="fallbackPhoto(this)"><div><b>'+esc(p.displayName||p.fullName)+'</b><br><span class="muted">#'+esc(p.jersey||'—')+'</span></div></div></td><td>'+esc(p.teamAbbr||p.teamName)+'</td><td>'+esc(p.position.abbreviation)+'</td><td>'+esc(statSummary(p))+'</td><td>'+(p.hasStats?p.ppr.toFixed(1):'—')+'</td><td class="gold"><b>'+(p.grade==null?'N/A':p.grade.toFixed(1))+'</b></td></tr>').join('')||'<tr><td colspan="6">No players match this search.</td></tr>';}
@@ -271,7 +271,6 @@ function removeTradePlayer(side,index){
  renderTrade();
 }
 function analyzeTrade(){if(!give.length||!get.length){document.getElementById('tradeResult').innerHTML='<div class="result">Add at least one player to each side first.</div>';return;}if([...give,...get].some(p=>p.grade==null)){document.getElementById('tradeResult').innerHTML='<div class="result">RotoTrade has no published value for at least one player in this trade. Remove the unlisted player or check the live RotoTrade chart. <a href="https://www.rototrade.com/trade-value-chart" target="_blank" rel="noopener noreferrer" style="color:#72aaff">Open RotoTrade ↗</a></div>';return;}let a=give.reduce((sum,p)=>sum+p.grade,0),b=get.reduce((sum,p)=>sum+p.grade,0),gap=Math.abs(a-b),pct=gap/Math.max(a,b,1),fair=pct<=0.10,headline=fair?'FAIR TRADE':'NOT FAIR',detail=fair?'The values are within 10% of each other — pretty even.':(a>b?'Your team gets the higher-value side.':'Your team gives away the higher-value side.'),gif=fair?ROTO_YES_GIF:ROTO_NO_GIF;document.getElementById('tradeResult').innerHTML='<div class="result"><b>'+headline+'</b><br>Your Team Gets: '+a.toFixed(1)+'<br>Your Team Gives: '+b.toFixed(1)+'<br>Value Gap: '+gap.toFixed(1)+' ('+(pct*100).toFixed(1)+'%)<br><br>'+detail+'<br><img src="'+gif+'" alt="Funny trade reaction GIF" loading="lazy" style="display:block;max-width:220px;width:100%;max-height:190px;object-fit:contain;border-radius:10px;margin:14px auto 4px" onerror="this.style.display=\'none\'"><span class="muted">RotoTrade Redraft PPR values · 10% fairness threshold. Values may change when RotoTrade updates its chart.</span></div>';}
-function gradeTeam(){let n=Number(document.getElementById('teamGrade').value);if(!Number.isFinite(n)||n<0||n>99){document.getElementById('teamResult').innerHTML='<div class="result">Enter a rating from 0 to 99.</div>';return;}let label=n>=90?'Elite':n>=82?'Excellent':n>=74?'Strong':n>=65?'Competitive':'Needs improvement';document.getElementById('teamResult').innerHTML='<div class="result"><b>'+label+'</b><br>Sample team rating: '+n+'/99</div>';}
 loadData(false);
 loadNews(false);
 </script></body></html>
