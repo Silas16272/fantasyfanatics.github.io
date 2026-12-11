@@ -55,13 +55,16 @@ jobs:
           payload = {"season": 2026, "source": "nflverse stats_player_reg_2026.csv", "updated": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(), "players": list(out.values())}
           with open("stats.json", "w", encoding="utf-8") as f:
               json.dump(payload, f, separators=(",", ":"))
-          print(f"Prepared stats for {len(out)} players")
+          points_payload = {"season": 2026, "source": "nflverse weekly player stats", "updated": payload["updated"], "players": [{"name": row["name"], "points": row["fantasyPointsPpr"], "games": row["gamesPlayed"]} for row in out.values()]}
+          with open("points.json", "w", encoding="utf-8") as f:
+              json.dump(points_payload, f, separators=(",", ":"))
+          print(f"Prepared stats and points for {len(out)} players")
           PY
       - name: Publish stats file
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add stats.json
+          git add stats.json points.json
           if ! git diff --cached --quiet; then
             git commit -m "Update 2026 NFL season stats"
             git push
