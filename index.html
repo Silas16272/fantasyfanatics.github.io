@@ -51,7 +51,7 @@ footer{text-align:center;color:var(--muted);padding:30px;font-size:12px}
 <div class="card"><div class="muted">PLAYER DATABASE</div><div class="stat blue" id="skillCount">—</div><div class="muted">Fantasy-relevant positions</div></div>
 <div class="card"><div class="muted">DATA SOURCE</div><div class="stat gold">LOCAL</div><div class="muted">Built-in NFL roster database</div></div></div>
 <div class="section-title"><h2>Top RotoTrade Values</h2><span class="muted">REDRAFT · PPR</span></div><div class="grid" id="featured"></div>
-<div class="card" style="margin-top:18px"><h3>Data & ratings</h3><p class="muted">Ratings use RotoTrade values where available. Otherwise, N/A players with recorded 2026 stats receive a position-based PPR percentile rating (0–100). Players without recorded points remain N/A.</p></div>
+<div class="card" style="margin-top:18px"><h3>Data & ratings</h3><p class="muted">Player ratings use RotoTrade values only. Players without a listed RotoTrade value remain N/A.</p></div>
 </section>
 <section id="news" class="hidden">
 <div class="section-title"><h2>Latest NFL News</h2><button onclick="loadNews(true)">Refresh news ↻</button></div>
@@ -64,7 +64,7 @@ footer{text-align:center;color:var(--muted);padding:30px;font-size:12px}
 <p class="status" id="loadStatus" role="status">Loading 2026 active rosters and player stats…</p>
 <div class="filters"><input id="search" placeholder="Search player or team…" oninput="renderPlayers()"><select id="positionFilter" onchange="renderPlayers()"><option value="">All positions</option><option>QB</option><option>RB</option><option>WR</option><option>TE</option><option>K</option><option>Other</option></select><select id="teamFilter" onchange="renderPlayers()"><option value="">All teams</option></select></div>
 <div class="table-wrap"><table><thead><tr><th>Player</th><th>Team</th><th>Pos</th><th>2026 stats</th><th>PPR Pts</th><th>Player Rating</th></tr></thead><tbody id="playerRows"><tr><td colspan="6">Loading player data…</td></tr></tbody></table></div>
-<p class="muted">RotoTrade values are used where available; otherwise ratings show 2026 PPR production percentile by position. Trade Analyzer still uses published RotoTrade values only. <a href='https://www.rototrade.com/trade-value-chart' target='_blank' rel='noopener noreferrer' style='color:#72aaff'>Open live RotoTrade chart ↗</a></p>
+<p class="muted">Player ratings and Trade Analyzer use RotoTrade values only. <a href='https://www.rototrade.com/trade-value-chart' target='_blank' rel='noopener noreferrer' style='color:#72aaff'>Open live RotoTrade chart ↗</a></p>
 </section>
 <section id="startsit" class="hidden">
 <div class="section-title"><h2>Start or Sit</h2><span class="pill">2026 · PPR</span></div>
@@ -92,14 +92,14 @@ footer{text-align:center;color:var(--muted);padding:30px;font-size:12px}
   <h3>Why this player stands out</h3><div class="result" id="profileWhy"></div>
   <p class="profile-note">Player information comes from the built-in roster database. Trade values are a RotoTrade Redraft PPR chart snapshot. ESPN is used only for NFL news.</p>
  </div>
-</div><footer>ROSTER ROYALTY · DOMINATE YOUR LEAGUE.<br><br>Built-in NFL player database · ESPN-powered NFL news · RotoTrade Redraft PPR values · Build 2026-12-11-5.</footer>
+</div><footer>ROSTER ROYALTY · DOMINATE YOUR LEAGUE.<br><br>Built-in NFL player database · ESPN-powered NFL news · RotoTrade Redraft PPR values · Build 2026-12-11-6.</footer>
 <script>
 const SEASON=2026;
 let players=[],give=[],get=[],loading=false;
 const ESPN='https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const STATS='https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/athletes/';
 
-const ROTOTRADE_VALUES=[["J. Allen",48.2],["J. Burrow",41.9],["B. Purdy",34.5],["D. Prescott",32.9],["C. Williams",32.4],["P. Mahomes",32.1],["J. Goff",29.9],["J. Daniels",28.4],["T. Lawrence",28.1],["C. Stroud",26.9],["B. Nix",24.2],["J. Herbert",22.5],["B. Mayfield",20.8],["S. Darnold",20.6],["L. Jackson",13.5],["D. Maye",11.9],["J. Gibbs",93.6],["B. Robinson",89.4],["C. McCaffrey",76.9],["J. Cook",68.5],["D. Henry",66.5],["J. Taylor",66.4],["D. Swift",54.1],["B. Irving",51],["J. Warren",50.5],["B. Hall",45.6],["A. Jeanty",42],["S. Barkley",36.4],["J. Jacobs",29.7],["A. Kamara",30.6],["R. Stevenson",30.4],["J. Smith-Njigba",82.3],["C. Lamb",79.1],["J. Chase",79],["A. St. Brown",71.3],["M. Nabers",65.6],["J. Jefferson",63.8],["C. Olave",57.6],["T. Higgins",52],["Z. Flowers",50.9],["D. London",48.2],["G. Wilson",44.3],["N. Collins",43.5],["D. Smith",40.7],["R. Rice",39.1],["L. McConkey",31.4],["B. Bowers",50.2],["T. McBride",49],["G. Kittle",46.4],["T. Kelce",38.3],["S. LaPorta",34],["D. Kincaid",31.9],["T. Kraft",31.4],["D. Goedert",27.6],["K. Pitts",27.3],["M. Andrews",24.7],["D. Schultz",24.9]];
+const ROTOTRADE_VALUES=[["J. Allen",48.2],["J. Burrow",41.9],["B. Purdy",34.5],["D. Prescott",32.9],["C. Williams",32.4],["P. Mahomes",32.1],["J. Goff",29.9],["J. Daniels",28.4],["T. Lawrence",28.1],["C. Stroud",26.9],["B. Nix",24.2],["J. Herbert",22.5],["B. Mayfield",20.8],["S. Darnold",20.6],["L. Jackson",13.5],["D. Maye",11.9],["J. Gibbs",93.6],["B. Robinson",89.4],["C. McCaffrey",76.9],["J. Cook",68.5],["D. Henry",66.5],["J. Taylor",66.4],["D. Swift",54.1],["B. Irving",51],["J. Warren",50.5],["B. Hall",45.6],["A. Jeanty",42],["S. Barkley",36.4],["J. Jacobs",29.7],["A. Kamara",30.6],["R. Stevenson",30.4],["J. Smith-Njigba",82.3],["C. Lamb",79.1],["J. Chase",79],["A. St. Brown",71.3],["M. Nabers",65.6],["J. Jefferson",63.8],["C. Olave",57.6],["T. Higgins",52],["Z. Flowers",50.9],["D. London",48.2],["G. Wilson",44.3],["N. Collins",43.5],["D. Smith",40.7],["R. Rice",39.1],["L. McConkey",31.4],["B. Bowers",50.2],["T. McBride",49],["G. Kittle",46.4],["T. Kelce",38.3],["S. LaPorta",34],["D. Kincaid",31.9],["T. Kraft",31.4],["D. Goedert",27.6],["K. Pitts",27.3],["M. Andrews",24.7],["D. Schultz",24.9],["C. Hubbard",51.0]];
 const ROTO_YES_GIF='https://media1.tenor.com/m/WgPc3w6KwbUAAAAd/reaction-yes.gif';
 const ROTO_NO_GIF='https://media1.tenor.com/m/R97P6BFQcKYAAAAd/no-reaction.gif';
 function rotoKey(name){let a=String(name||'').replace(/\./g,'').split(/\s+/).filter(Boolean);while(a.length>1&&/^(jr|sr|ii|iii|iv)$/i.test(a[a.length-1]))a.pop();return a.length>1?(a[0][0]+'. '+a[a.length-1]).toLowerCase():'';}
@@ -117,22 +117,10 @@ function fantasyPoints(p,s){let pos=p.position.abbreviation;let passY=statVal(s,
 function gamesPlayed(s){return Math.max(1,statVal(s,['gamesPlayed','games played','appearances'])||1);}
 function gradePlayer(p){return getRotoGrade(p);}
 function assignSeasonRatings(){
- const eligible=players.filter(p=>p.hasStats&&['QB','RB','WR','TE','K'].includes(p.position?.abbreviation)&&Number.isFinite(Number(p.ppr)));
- for(const p of players){p.rating=p.grade;p.ratingSource=p.grade!=null?'RotoTrade':null;p.seasonRank=null;}
- const groups={};
- for(const p of eligible){const pos=p.position.abbreviation;(groups[pos]||(groups[pos]=[])).push(p);}
- for(const [pos,group] of Object.entries(groups)){
-  const sorted=[...group].sort((a,b)=>num(b.ppr)-num(a.ppr));
-  sorted.forEach((p,index)=>{
-   p.seasonRank=index+1;
-   if(p.grade==null){
-    const higher=sorted.filter(x=>num(x.ppr)>num(p.ppr)).length;
-    const tied=sorted.filter(x=>num(x.ppr)===num(p.ppr)).length;
-    const percentile=sorted.length<=1?100:((sorted.length-higher-(tied+1)/2)/(sorted.length-1))*100;
-    p.rating=Math.max(0,Math.min(100,Math.round(percentile*10)/10));
-    p.ratingSource='2026 PPR production';
-   }
-  });
+ for(const p of players){
+  p.rating=getRotoGrade(p);
+  p.ratingSource=p.rating!=null?'RotoTrade':null;
+  p.seasonRank=null;
  }
 }
 function playerRating(p){return p.rating==null?'N/A':p.rating.toFixed(1);}
@@ -180,7 +168,7 @@ function parseCsvLine(line){let out=[],v='',q=false;for(let i=0;i<line.length;i+
 async function loadSeasonStats(){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
  try{
-  const statsUrl=new URL('/fantasyfanatics.github.io/stats.json?v=20261211b',window.location.origin);const response=await fetch(statsUrl.toString(),{cache:'no-store',signal:controller.signal});
+  const statsUrl=new URL('/fantasyfanatics.github.io/stats.json?v=20261211c',window.location.origin);const response=await fetch(statsUrl.toString(),{cache:'no-store',signal:controller.signal});
   if(!response.ok)throw new Error('Season stats file returned '+response.status);
   const data=await response.json();
   const normalizeName=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');const rows=new Map((data.players||[]).map(r=>[normalizeName(r.name),r]));
