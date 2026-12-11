@@ -92,7 +92,7 @@ footer{text-align:center;color:var(--muted);padding:30px;font-size:12px}
   <h3>Why this player stands out</h3><div class="result" id="profileWhy"></div>
   <p class="profile-note">Player information comes from the built-in roster database. Trade values are a RotoTrade Redraft PPR chart snapshot. ESPN is used only for NFL news.</p>
  </div>
-</div><footer>ROSTER ROYALTY · DOMINATE YOUR LEAGUE.<br><br>Built-in NFL player database · ESPN-powered NFL news · RotoTrade Redraft PPR values · Build 2026-12-11-4.</footer>
+</div><footer>ROSTER ROYALTY · DOMINATE YOUR LEAGUE.<br><br>Built-in NFL player database · ESPN-powered NFL news · RotoTrade Redraft PPR values · Build 2026-12-11-5.</footer>
 <script>
 const SEASON=2026;
 let players=[],give=[],get=[],loading=false;
@@ -117,18 +117,22 @@ function fantasyPoints(p,s){let pos=p.position.abbreviation;let passY=statVal(s,
 function gamesPlayed(s){return Math.max(1,statVal(s,['gamesPlayed','games played','appearances'])||1);}
 function gradePlayer(p){return getRotoGrade(p);}
 function assignSeasonRatings(){
- const eligible=players.filter(p=>p.hasStats&&['QB','RB','WR','TE','K'].includes(p.position?.abbreviation));
- for(const p of players){p.rating=p.grade;p.ratingSource=p.grade!=null?'RotoTrade':null;}
+ const eligible=players.filter(p=>p.hasStats&&['QB','RB','WR','TE','K'].includes(p.position?.abbreviation)&&Number.isFinite(Number(p.ppr)));
+ for(const p of players){p.rating=p.grade;p.ratingSource=p.grade!=null?'RotoTrade':null;p.seasonRank=null;}
  const groups={};
  for(const p of eligible){const pos=p.position.abbreviation;(groups[pos]||(groups[pos]=[])).push(p);}
- for(const group of Object.values(groups)){
-  const sorted=[...group].sort((a,b)=>num(a.ppr)-num(b.ppr));
-  for(const p of group){
-   const below=sorted.filter(x=>num(x.ppr)<num(p.ppr)).length;
-   const equal=sorted.filter(x=>num(x.ppr)===num(p.ppr)).length;
-   const percentile=sorted.length<=1?100:((below+(equal-1)/2)/(sorted.length-1))*100;
-   if(p.grade==null){p.rating=Math.round(percentile*10)/10;p.ratingSource='2026 PPR production';}
-  }
+ for(const [pos,group] of Object.entries(groups)){
+  const sorted=[...group].sort((a,b)=>num(b.ppr)-num(a.ppr));
+  sorted.forEach((p,index)=>{
+   p.seasonRank=index+1;
+   if(p.grade==null){
+    const higher=sorted.filter(x=>num(x.ppr)>num(p.ppr)).length;
+    const tied=sorted.filter(x=>num(x.ppr)===num(p.ppr)).length;
+    const percentile=sorted.length<=1?100:((sorted.length-higher-(tied+1)/2)/(sorted.length-1))*100;
+    p.rating=Math.max(0,Math.min(100,Math.round(percentile*10)/10));
+    p.ratingSource='2026 PPR production';
+   }
+  });
  }
 }
 function playerRating(p){return p.rating==null?'N/A':p.rating.toFixed(1);}
@@ -176,7 +180,7 @@ function parseCsvLine(line){let out=[],v='',q=false;for(let i=0;i<line.length;i+
 async function loadSeasonStats(){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
  try{
-  const statsUrl=new URL('/fantasyfanatics.github.io/stats.json?v=20261211',window.location.origin);const response=await fetch(statsUrl.toString(),{cache:'no-store',signal:controller.signal});
+  const statsUrl=new URL('/fantasyfanatics.github.io/stats.json?v=20261211b',window.location.origin);const response=await fetch(statsUrl.toString(),{cache:'no-store',signal:controller.signal});
   if(!response.ok)throw new Error('Season stats file returned '+response.status);
   const data=await response.json();
   const normalizeName=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');const rows=new Map((data.players||[]).map(r=>[normalizeName(r.name),r]));
@@ -213,7 +217,7 @@ function statSummary(p){
  return '2026 PPR: '+num(p.ppr).toFixed(1);
 }
 function renderHome(){document.getElementById('activeCount').textContent=players.length||'—';document.getElementById('skillCount').textContent=players.filter(p=>['QB','RB','WR','TE','K','DST'].includes(p.position.abbreviation)).length||'—';let top=players.filter(p=>p.rating!=null).sort((a,b)=>b.rating-a.rating).slice(0,4);document.getElementById('featured').innerHTML=top.map(p=>'<div class="card" role="button" tabindex="0" data-player-id="'+p.id+'" onclick="openPlayerProfile(this.dataset.playerId)" onkeydown="if(event.key==&quot;Enter&quot;||event.key==&quot; &quot;)openPlayerProfile(this.dataset.playerId)" style="cursor:pointer"><div class="player"><div class="player-cell"><img class="player-photo large" src="'+playerPhoto(p)+'" alt="'+esc(p.displayName||p.fullName)+'" loading="lazy" onerror="fallbackPhoto(this)"><div><b>'+esc(p.displayName||p.fullName)+'</b><div class="muted">'+esc(p.teamAbbr)+' · '+esc(p.position.abbreviation)+'</div></div></div><div class="grade">'+playerRating(p)+'</div></div><div class="muted">'+esc(ratingSource(p))+' · '+esc(statSummary(p))+'</div></div>').join('')||'<div class="card muted">Player grades will appear after roster data loads.</div>';}
-function renderPlayers(){let q=(document.getElementById('search')?.value||'').toLowerCase(),pos=document.getElementById('positionFilter')?.value||'',team=document.getElementById('teamFilter')?.value||'';let list=players.filter(p=>{let ppos=p.position.abbreviation||'Other',fantasyPositions=['QB','RB','WR','TE','K','DST'];return (!q||((p.displayName||p.fullName||'').toLowerCase().includes(q)||(p.teamName||'').toLowerCase().includes(q)||(p.teamAbbr||'').toLowerCase().includes(q)))&&(!pos||(pos==='Other'?!fantasyPositions.includes(ppos):ppos===pos))&&(!team||p.teamAbbr===team);}).sort((a,b)=>(b.grade||0)-(a.grade||0));let body=document.getElementById('playerRows');if(!body)return;body.innerHTML=list.map(p=>'<tr class="player-row" tabindex="0" role="button" data-player-id="'+p.id+'" aria-label="View '+esc(p.displayName||p.fullName)+' profile" onclick="openPlayerProfile(this.dataset.playerId)" onkeydown="if(event.key==&quot;Enter&quot;||event.key==&quot; &quot;)openPlayerProfile(this.dataset.playerId)"><td><div class="player-cell"><img class="player-photo" src="'+playerPhoto(p)+'" alt="'+esc(p.displayName||p.fullName)+'" loading="lazy" onerror="fallbackPhoto(this)"><div><b>'+esc(p.displayName||p.fullName)+'</b><br><span class="muted">#'+esc(p.jersey||'—')+'</span></div></div></td><td>'+esc(p.teamAbbr||p.teamName)+'</td><td>'+esc(p.position.abbreviation)+'</td><td>'+esc(statSummary(p))+'</td><td>'+(p.hasStats?p.ppr.toFixed(1):'—')+'</td><td class="gold"><b>'+playerRating(p)+'</b></td></tr>').join('')||'<tr><td colspan="6">No players match this search.</td></tr>';}
+function renderPlayers(){let q=(document.getElementById('search')?.value||'').toLowerCase(),pos=document.getElementById('positionFilter')?.value||'',team=document.getElementById('teamFilter')?.value||'';let list=players.filter(p=>{let ppos=p.position.abbreviation||'Other',fantasyPositions=['QB','RB','WR','TE','K','DST'];return (!q||((p.displayName||p.fullName||'').toLowerCase().includes(q)||(p.teamName||'').toLowerCase().includes(q)||(p.teamAbbr||'').toLowerCase().includes(q)))&&(!pos||(pos==='Other'?!fantasyPositions.includes(ppos):ppos===pos))&&(!team||p.teamAbbr===team);}).sort((a,b)=>(b.rating??-1)-(a.rating??-1));let body=document.getElementById('playerRows');if(!body)return;body.innerHTML=list.map(p=>'<tr class="player-row" tabindex="0" role="button" data-player-id="'+p.id+'" aria-label="View '+esc(p.displayName||p.fullName)+' profile" onclick="openPlayerProfile(this.dataset.playerId)" onkeydown="if(event.key==&quot;Enter&quot;||event.key==&quot; &quot;)openPlayerProfile(this.dataset.playerId)"><td><div class="player-cell"><img class="player-photo" src="'+playerPhoto(p)+'" alt="'+esc(p.displayName||p.fullName)+'" loading="lazy" onerror="fallbackPhoto(this)"><div><b>'+esc(p.displayName||p.fullName)+'</b><br><span class="muted">#'+esc(p.jersey||'—')+'</span></div></div></td><td>'+esc(p.teamAbbr||p.teamName)+'</td><td>'+esc(p.position.abbreviation)+'</td><td>'+esc(statSummary(p))+'</td><td>'+(p.hasStats?p.ppr.toFixed(1):'—')+'</td><td class="gold"><b>'+playerRating(p)+'</b></td></tr>').join('')||'<tr><td colspan="6">No players match this search.</td></tr>';}
 function closePlayerProfile(){let el=document.getElementById('playerProfile');if(el)el.classList.remove('open');}
 function profileMetric(label,value,detail){return '<div class="profile-stat"><span class="muted">'+esc(label)+'</span><strong>'+esc(value)+'</strong><span class="muted">'+esc(detail||'Season total')+'</span></div>';}
 function skillCard(title,value,reason){return '<div class="skill-item"><b>'+esc(title)+' <span class="gold">'+esc(value)+'</span></b><span class="muted">'+esc(reason)+'</span></div>';}
