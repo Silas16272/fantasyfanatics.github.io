@@ -34,7 +34,7 @@ footer{text-align:center;color:var(--muted);padding:30px;font-size:12px}
 </head>
 <body>
 <header><div><div class="logo">FANTASY <span>FANATICS</span></div><div class="tag">DOMINATE YOUR LEAGUE.</div></div>
-<nav><button class="active" onclick="showPage('home',this)">Home</button><button onclick="showPage('players',this)">Players</button><button onclick="showPage('news',this)">NFL News</button><button onclick="showPage('trades',this)">Trade Analyzer</button></nav></header>
+<nav><button class="active" onclick="showPage('home',this)">Home</button><button onclick="showPage('players',this)">Players</button><button onclick="showPage('news',this)">NFL News</button><button onclick="showPage('trades',this)">Trade Analyzer</button><button onclick="showPage('startsit',this)">Start or Sit</button></nav></header>
 <main>
 <section id="home">
 <div class="hero"><small>THE ULTIMATE NFL FANTASY HUB</small><h1>MAKE EVERY<br><span class="blue">MOVE COUNT.</span></h1>
@@ -60,6 +60,14 @@ footer{text-align:center;color:var(--muted);padding:30px;font-size:12px}
 <div class="table-wrap"><table><thead><tr><th>Player</th><th>Team</th><th>Pos</th><th>2026 stats</th><th>PPR Pts</th><th>RotoTrade Value</th></tr></thead><tbody id="playerRows"><tr><td colspan="6">Loading player data…</td></tr></tbody></table></div>
 <p class="muted">Values are from RotoTrade Redraft PPR. <a href='https://www.rototrade.com/trade-value-chart' target='_blank' rel='noopener noreferrer' style='color:#72aaff'>Open live RotoTrade chart ↗</a></p>
 </section>
+<section id="startsit" class="hidden">
+<div class="section-title"><h2>Start or Sit</h2><span class="pill">2026 · PPR</span></div>
+<p class="muted">Compare two players at the same position. The recommendation uses recorded 2026 season production and PPR points per game. Matchup, injury and projected-point data are not included yet, so they will not be guessed.</p>
+<div class="card">
+ <label for="ssPosition" class="muted">Position</label><select id="ssPosition" onchange="populateStartSitPlayers()"><option value="QB">Quarterback</option><option value="RB">Running back</option><option value="WR">Wide receiver</option><option value="TE">Tight end</option><option value="K">Kicker</option><option value="DST">Team defense (D/ST)</option></select>
+ <div class="grid"><div><label for="ssPlayerA" class="muted">Player 1</label><select id="ssPlayerA" onchange="clearStartSitResult()"><option value="">Choose a player…</option></select></div><div><label for="ssPlayerB" class="muted">Player 2</label><select id="ssPlayerB" onchange="clearStartSitResult()"><option value="">Choose a player…</option></select></div></div>
+ <button class="action" type="button" onclick="analyzeStartSit()">Who should I start?</button><div id="startSitResult" aria-live="polite"></div>
+</div></section>
 <section id="trades" class="hidden"><div class="section-title"><h2>Trade Analyzer</h2></div><p class="muted">Compare players using RotoTrade Redraft PPR values. Unlisted players show N/A.</p>
 <div class="card trade-search-card"><h3>Find players</h3><input id="tradePlayerSearch" type="search" placeholder="Search any player by name…" autocomplete="off" oninput="renderTradeSearch()"><div id="tradeSearchResults" class="trade-search-results"><span class="muted">Start typing a player name to add them to either side.</span></div></div>
 <div class="grid"><div class="card"><h3>Your Team Gets</h3><input id="giveSelect" list="givePlayers" placeholder="Type a player name…" autocomplete="off"><datalist id="givePlayers"></datalist><button type="button" onclick="addPlayer('give')">Add Player +</button><div id="giveList" class="muted" style="margin-top:15px">No players added</div><h3 id="giveTotal" class="gold">Total: 0</h3></div>
@@ -117,6 +125,7 @@ async function loadData(force){
   players=(data.players||[]).map(p=>({id:p.id||p.espnId||('player-'+String(p.name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-')),photoId:p.espnId||'',displayName:p.name,fullName:p.name,teamAbbr:p.team,teamName:teamNames[p.team]||p.team,position:{abbreviation:p.position||'Other'},jersey:p.jersey||'',stats:{},ppr:0,hasStats:false,statsPending:true,grade:null}));
   if(!players.length)throw new Error('The built-in roster file is empty.');
   players.forEach(p=>p.grade=getRotoGrade(p));
+  populateStartSitPlayers();
   give=[];get=[];
   renderPlayers();renderHome();setupSelects();renderTrade();
   if(status)status.textContent='Loaded '+players.length+' roster players. Loading 2026 season PPR points separately…';
@@ -220,6 +229,41 @@ function openPlayerProfile(id){
 }
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closePlayerProfile();});
 
+function clearStartSitResult(){const box=document.getElementById('startSitResult');if(box)box.innerHTML='';}
+function populateStartSitPlayers(){
+ const pos=document.getElementById('ssPosition')?.value||'QB';
+ const selects=['ssPlayerA','ssPlayerB'].map(id=>document.getElementById(id));
+ const previous=selects.map(el=>el?.value||'');
+ const options=players.filter(p=>(p.position?.abbreviation||'')===pos).sort((a,b)=>(a.displayName||'').localeCompare(b.displayName||''));
+ selects.forEach((el,i)=>{if(!el)return;el.innerHTML='<option value="">Choose a player…</option>'+options.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.displayName||p.fullName)+' · '+esc(p.teamAbbr)+'</option>').join('');if(options.some(p=>String(p.id)===previous[i]))el.value=previous[i];});
+ clearStartSitResult();
+}
+function startSitStatLines(p){
+ const s=p.stats||{},pos=p.position?.abbreviation||'',fmt=v=>num(v).toLocaleString();
+ if(!p.hasStats)return '<span class="muted">Season stats unavailable for this player.</span>';
+ const gp=Math.max(1,num(p.gamesPlayed)),lines=['<b>'+p.ppr.toFixed(1)+' PPR points</b> total','<b>'+(p.ppr/gp).toFixed(2)+'</b> PPR points per game','<b>'+fmt(gp)+'</b> games played'];
+ if(pos==='QB')lines.push(fmt(s.passingYards)+' pass yds · '+fmt(s.passingTouchdowns)+' pass TD · '+fmt(s.interceptions)+' INT · '+fmt(s.rushingYards)+' rush yds');
+ else if(pos==='RB')lines.push(fmt(s.rushingYards)+' rush yds · '+fmt(s.rushingTouchdowns)+' rush TD · '+fmt(s.receptions)+' catches · '+fmt(s.receivingYards)+' rec yds');
+ else if(pos==='WR'||pos==='TE')lines.push(fmt(s.receptions)+' catches · '+fmt(s.receivingYards)+' rec yds · '+fmt(s.receivingTouchdowns)+' rec TD');
+ else if(pos==='K')lines.push(fmt(s.fieldGoalsMade)+' field goals · '+fmt(s.extraPointsMade)+' extra points');
+ return lines.join('<br>');
+}
+function analyzeStartSit(){
+ const a=players.find(p=>String(p.id)===String(document.getElementById('ssPlayerA')?.value));
+ const b=players.find(p=>String(p.id)===String(document.getElementById('ssPlayerB')?.value));
+ const box=document.getElementById('startSitResult');if(!box)return;
+ if(!a||!b){box.innerHTML='<div class="result">Choose two players to compare.</div>';return;}
+ if(a.id===b.id){box.innerHTML='<div class="result">Choose two different players.</div>';return;}
+ const pos=a.position?.abbreviation;
+ if(pos!==(b.position?.abbreviation)){box.innerHTML='<div class="result">Choose players at the same position.</div>';return;}
+ if(pos==='DST'){box.innerHTML='<div class="result"><b>D/ST comparison coming next.</b><br>The current season stats feed does not include team-defense fantasy scoring, sacks, turnovers or points allowed. I will not make up a defensive recommendation.</div>';return;}
+ if(!a.hasStats||!b.hasStats){box.innerHTML='<div class="result">I cannot fairly recommend a start yet because one or both players are missing recorded 2026 season stats. Try two players with available stats.</div>';return;}
+ const ap=a.ppr/Math.max(1,num(a.gamesPlayed)),bp=b.ppr/Math.max(1,num(b.gamesPlayed));
+ const winner=ap>bp?a:bp>ap?b:null,margin=Math.abs(ap-bp);
+ const verdict=winner?'<b>START '+esc(winner.displayName||winner.fullName)+'</b>':'<b>TOO CLOSE TO CALL</b>';
+ const explanation=winner?esc(winner.displayName||winner.fullName)+' has averaged '+Math.max(ap,bp).toFixed(2)+' PPR points per game, compared with '+Math.min(ap,bp).toFixed(2)+' for the other player — a difference of '+margin.toFixed(2)+' points per game.':'Both players have the same season PPR points-per-game average, so the season stats do not give a clear edge.';
+ box.innerHTML='<div class="result"><div class="gold" style="font-size:22px;font-weight:900;margin-bottom:8px">'+verdict+'</div><p>'+explanation+'</p><div class="grid"><div class="card"><h3>'+esc(a.displayName||a.fullName)+'</h3>'+startSitStatLines(a)+'</div><div class="card"><h3>'+esc(b.displayName||b.fullName)+'</h3>'+startSitStatLines(b)+'</div></div><p class="muted" style="margin-top:12px">Why: season-to-date PPR points per game is the deciding measure, with season totals shown above for context. This is a stats-based baseline, not a guarantee. Upcoming matchup, injury status, role changes and weekly projections are not currently included.</p></div>';
+}
 function syncTradeOptions(){}
 function setupSelects(){
  let team=document.getElementById('teamFilter');
