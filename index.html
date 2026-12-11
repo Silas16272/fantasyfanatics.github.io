@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fantasy Fanatics | Dominate Your League</title>
+<style>
+:root{--bg:#080d18;--panel:#111b2c;--blue:#3985ff;--gold:#f5bd4f;--muted:#91a0b7;--white:#f4f7fc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--white);font-family:Arial,sans-serif}
+header{padding:22px 6%;background:#0c1423;border-bottom:1px solid #24344d;display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
+.logo{font-size:23px;font-weight:900;letter-spacing:-1px}
+.logo span{color:var(--blue)}
+.tag{color:var(--gold);font-size:10px;letter-spacing:2px;margin-top:5px}
+nav{display:flex;gap:9px;flex-wrap:wrap}
+button{cursor:pointer;border:1px solid #30415c;background:#17243a;color:white;padding:10px 13px;border-radius:8px;font-weight:700}
+button:hover,button.active{background:var(--blue);border-color:var(--blue)}
+main{max-width:1200px;margin:auto;padding:28px 5%}
+.hero{padding:30px;border-radius:16px;background:linear-gradient(115deg,#142d55,#101a2c 65%,#18233a);border:1px solid #2b4770;margin-bottom:24px}
+.hero small{color:var(--gold);letter-spacing:2px;font-weight:bold}
+h1{font-size:clamp(30px,6vw,48px);margin:12px 0}
+.hero p{color:#b5c4d9;line-height:1.6}
+.section-title{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:28px 0 14px}
+.section-title h2{font-size:21px;margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:13px}
+.card{background:var(--panel);border:1px solid #24354d;border-radius:12px;padding:18px}
+.stat{font-size:28px;font-weight:900;margin:8px 0}
+.muted{color:var(--muted);font-size:13px}
+.gold{color:var(--gold)}
+.blue{color:#72aaff}
+.player{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.grade{font-size:27px;font-weight:900;color:var(--gold)}
+input,select{width:100%;background:#0b1423;color:white;border:1px solid #344760;border-radius:8px;padding:12px;font-size:15px;margin:8px 0}
+table{width:100%;border-collapse:collapse;min-width:430px}
+th,td{text-align:left;padding:13px 10px;border-bottom:1px solid #29384d;font-size:14px}
+th{color:var(--muted);font-size:11px;text-transform:uppercase}
+.table-wrap{overflow-x:auto}
+.hidden{display:none}
+.action{background:var(--blue);border:0;padding:12px 18px;margin-top:8px}
+.result{margin-top:15px;padding:16px;background:#14243a;border-radius:10px;line-height:1.6}
+footer{text-align:center;color:var(--muted);padding:30px;font-size:12px}
+@media(max-width:600px){header{padding:17px 5%}nav{width:100%}nav button{flex:1;padding:9px 5px;font-size:12px}.hero{padding:22px}main{padding:22px 4%}}
+</style>
+</head>
+<body>
+<header>
+ <div>
+  <div class="logo">FANTASY <span>FANATICS</span></div>
+  <div class="tag">DOMINATE YOUR LEAGUE.</div>
+ </div>
+ <nav>
+  <button class="active" onclick="showPage('home',this)">Home</button>
+  <button onclick="showPage('players',this)">Players</button>
+  <button onclick="showPage('trades',this)">Trade Analyzer</button>
+  <button onclick="showPage('grades',this)">Team Grades</button>
+ </nav>
+</header>
+<main>
+<section id="home">
+ <div class="hero">
+  <small>THE ULTIMATE NFL FANTASY HUB</small>
+  <h1>MAKE EVERY<br><span class="blue">MOVE COUNT.</span></h1>
+  <p>Player evaluations, fantasy insights, trade analysis and more. Everything you need to compete.</p>
+  <button class="action" onclick="showPage('players')">Explore Players →</button>
+ </div>
+ <div class="section-title"><h2>Your Fantasy Dashboard</h2><span class="muted">DEMO VERSION</span></div>
+ <div class="grid">
+  <div class="card"><div class="muted">PLAYER DATABASE</div><div class="stat">NFL</div><div class="muted">Player evaluations</div></div>
+  <div class="card"><div class="muted">TRADE ANALYZER</div><div class="stat blue">01</div><div class="muted">Build a trade</div></div>
+  <div class="card"><div class="muted">PLAYER GRADES</div><div class="stat gold">A+</div><div class="muted">Fantasy evaluations</div></div>
+ </div>
+ <div class="section-title"><h2>Featured Player Grades</h2><span class="muted">ILLUSTRATIVE</span></div>
+ <div class="grid" id="featured"></div>
+ <div class="card" style="margin-top:18px">
+  <h3>Coming to Fantasy Fanatics</h3>
+  <p class="muted">Live NFL news · Weekly rankings · Injury updates · Waiver wire · Start/Sit advice · League integrations</p>
+ </div>
+</section>
+
+<section id="players" class="hidden">
+ <div class="section-title"><h2>Player Database</h2></div>
+ <p class="muted">Search our initial sample player list.</p>
+ <input id="search" placeholder="Search a player..." oninput="renderPlayers()">
+ <div class="table-wrap"><table>
+ <thead><tr><th>Player</th><th>Position</th><th>Grade</th></tr></thead>
+ <tbody id="playerRows"></tbody>
+ </table></div>
+</section>
+
+<section id="trades" class="hidden">
+ <div class="section-title"><h2>Trade Analyzer</h2></div>
+ <p class="muted">Add players to each side to compare the illustrative player grades.</p>
+ <div class="grid">
+  <div class="card">
+   <h3>Your Team Gets</h3>
+   <select id="giveSelect"></select>
+   <button onclick="addPlayer('give')">Add Player +</button>
+   <div id="giveList" class="muted" style="margin-top:15px">No players added</div>
+   <h3 id="giveTotal" class="gold">Total: 0</h3>
+  </div>
+  <div class="card">
+   <h3>Your Team Gives</h3>
+   <select id="getSelect"></select>
+   <button onclick="addPlayer('get')">Add Player +</button>
+   <div id="getList" class="muted" style="margin-top:15px">No players added</div>
+   <h3 id="getTotal" class="gold">Total: 0</h3>
+  </div>
+ </div>
+ <button class="action" onclick="analyzeTrade()">Analyze Trade</button>
+ <div id="tradeResult"></div>
+ <p class="muted">This is a basic demo using illustrative grades, not live projections or a complete trade evaluation.</p>
+</section>
+
+<section id="grades" class="hidden">
+ <div class="section-title"><h2>Team Grades</h2></div>
+ <div class="card">
+  <h3>Evaluate Your Fantasy Team</h3>
+  <p class="muted">Enter your team's average player grade to see a sample evaluation.</p>
+  <label for="teamGrade">Average player grade (0–100)</label>
+  <input type="number" id="teamGrade" min="0" max="100" placeholder="Example: 88">
+  <button class="action" onclick="gradeTeam()">Grade My Team</button>
+  <div id="teamResult"></div>
+ </div>
+</section>
+</main>
+<footer>FANTASY FANATICS · DOMINATE YOUR LEAGUE.<br><br>Early prototype · Player grades are illustrative, not live rankings.</footer>
+<script>
+const players=[
+ {name:"Jahmyr Gibbs",pos:"RB",grade:100},
+ {name:"Ja'Marr Chase",pos:"WR",grade:92},
+ {name:"Saquon Barkley",pos:"RB",grade:94},
+ {name:"Puka Nacua",pos:"WR",grade:93},
+ {name:"Justin Jefferson",pos:"WR",grade:94},
+ {name:"Lamar Jackson",pos:"QB",grade:95},
+ {name:"Josh Allen",pos:"QB",grade:96},
+ {name:"Christian McCaffrey",pos:"RB",grade:91},
+ {name:"Amon-Ra St. Brown",pos:"WR",grade:91},
+ {name:"Bijan Robinson",pos:"RB",grade:95},
+ {name:"CeeDee Lamb",pos:"WR",grade:90},
+ {name:"Jared Goff",pos:"QB",grade:82}
+];
+let give=[],get=[];
+function showPage(page,btn){
+ document.querySelectorAll("main section").forEach(s=>s.classList.add("hidden"));
+ document.getElementById(page).classList.remove("hidden");
+ document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+ if(btn)btn.classList.add("active");
+}
+function playerCard(p){
+ return `<div class="card"><div class="player"><div><b>${p.name}</b><div class="muted">${p.pos}</div></div><div class="grade">${p.grade}</div></div></div>`;
+}
+document.getElementById("featured").innerHTML=players.slice(0,4).map(playerCard).join("");
+function renderPlayers(){
+ const q=document.getElementById("search").value.toLowerCase();
+ document.getElementById("playerRows").innerHTML=players.filter(p=>p.name.toLowerCase().includes(q)||p.pos.toLowerCase().includes(q)).map(p=>`<tr><td>${p.name}</td><td>${p.pos}</td><td class="gold"><b>${p.grade}</b></td></tr>`).join("");
+}
+function setupSelects(){
+ ["giveSelect","getSelect"].forEach(id=>{
+  document.getElementById(id).innerHTML=players.map((p,i)=>`<option value="${i}">${p.name} (${p.pos})</option>`).join("");
+ });
+}
+function addPlayer(side){
+ const id=side==="give"?"giveSelect":"getSelect";
+ const list=side==="give"?give:get;
+ const p=players[Number(document.getElementById(id).value)];
+ list.push(p);
+ renderTrade();
+}
+function renderTrade(){
+ [["give",give],["get",get]].forEach(([side,list])=>{
+  document.getElementById(side+"List").innerHTML=list.length?list.map(p=>p.name+" — "+p.grade).join("<br>"):"No players added";
+  document.getElementById(side+"Total").innerText="Total: "+list.reduce((s,p)=>s+p.grade,0);
+ });
+ document.getElementById("tradeResult").innerHTML="";
+}
+function analyzeTrade(){
+ if(!give.length||!get.length){document.getElementById("tradeResult").innerHTML='<div class="result">Add at least one player to each side first.</div>';return;}
+ const a=give.reduce((s,p)=>s+p.grade,0),b=get.reduce((s,p)=>s+p.grade,0);
+ const diff=a-b;
+ document.getElementById("tradeResult").innerHTML=`<div class="result"><b>Illustrative trade comparison</b><br>Your Team Gets: ${a}<br>Your Team Gives: ${b}<br><br>${diff>0?"Your incoming side has the higher sample grade total.":diff<0?"Your outgoing side has the higher sample grade total.":"Both sides have equal sample grade totals."}<br><span class="muted">This does not account for roster needs, positional scarcity, injuries, league settings or future projections.</span></div>`;
+}
+function gradeTeam(){
+ const n=Number(document.getElementById("teamGrade").value);
+ if(!Number.isFinite(n)||n<0||n>100){document.getElementById("teamResult").innerHTML='<div class="result">Enter a grade from 0 to 100.</div>';return;}
+ const label=n>=95?"Elite":n>=90?"Excellent":n>=85?"Strong":n>=75?"Competitive":"Needs improvement";
+ document.getElementById("teamResult").innerHTML=`<div class="result"><b>${label}</b><br>Sample team grade: ${n}/100</div>`;
+}
+renderPlayers();
+setupSelects();
+</script>
+</body>
+</html>
