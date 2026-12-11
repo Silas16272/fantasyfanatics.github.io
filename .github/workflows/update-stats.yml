@@ -20,6 +20,8 @@ jobs:
       - name: Check out site
         uses: actions/checkout@v4
       - name: Build full active NFL roster
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           curl -L --fail --retry 3 -H "Accept: application/octet-stream" -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/nflverse/nflverse-data/releases/assets/865437104" -o /tmp/roster.csv
           python - <<'PY'
