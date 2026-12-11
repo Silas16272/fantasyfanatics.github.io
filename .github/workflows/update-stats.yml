@@ -36,7 +36,7 @@ jobs:
                   name = (row.get("full_name") or row.get("football_name") or "").strip()
                   team = (row.get("team") or "").strip().upper()
                   position = (row.get("position") or "").strip().upper()
-                  if not name or not team or not position:
+                  if not name or not team or position not in {"QB", "RB", "WR", "TE", "K"}:
                       continue
                   gsis = (row.get("gsis_id") or "").strip()
                   espn = (row.get("espn_id") or "").strip()
@@ -49,12 +49,28 @@ jobs:
                       "jersey": (row.get("jersey_number") or "").strip(),
                       "espnId": espn
                   }
+          team_names = {
+              "ARI": "Arizona Cardinals", "ATL": "Atlanta Falcons", "BAL": "Baltimore Ravens", "BUF": "Buffalo Bills",
+              "CAR": "Carolina Panthers", "CHI": "Chicago Bears", "CIN": "Cincinnati Bengals", "CLE": "Cleveland Browns",
+              "DAL": "Dallas Cowboys", "DEN": "Denver Broncos", "DET": "Detroit Lions", "GB": "Green Bay Packers",
+              "HOU": "Houston Texans", "IND": "Indianapolis Colts", "JAX": "Jacksonville Jaguars", "KC": "Kansas City Chiefs",
+              "LV": "Las Vegas Raiders", "LAC": "Los Angeles Chargers", "LAR": "Los Angeles Rams", "MIA": "Miami Dolphins",
+              "MIN": "Minnesota Vikings", "NE": "New England Patriots", "NO": "New Orleans Saints", "NYG": "New York Giants",
+              "NYJ": "New York Jets", "PHI": "Philadelphia Eagles", "PIT": "Pittsburgh Steelers", "SF": "San Francisco 49ers",
+              "SEA": "Seattle Seahawks", "TB": "Tampa Bay Buccaneers", "TEN": "Tennessee Titans", "WAS": "Washington Commanders"
+          }
+          for team, team_name in team_names.items():
+              players[f"dst-{team}"] = {
+                  "id": f"dst-{team}", "name": f"{team_name} D/ST", "team": team,
+                  "position": "DST", "jersey": "", "espnId": ""
+              }
           roster = sorted(players.values(), key=lambda p: (p["team"], p["position"], p["name"].casefold()))
-          if len(roster) < 1200:
-              raise SystemExit(f"Roster unexpectedly small ({len(roster)}); refusing to replace existing roster.")
+          skill_count = sum(p["position"] in {"QB", "RB", "WR", "TE", "K"} for p in roster)
+          if skill_count < 400 or sum(p["position"] == "DST" for p in roster) != 32:
+              raise SystemExit(f"Roster unexpectedly small or missing team defenses (skill players: {skill_count}).")
           payload = {
               "season": 2026,
-              "source": "nflverse roster_2026.csv; status ACT",
+              "source": "nflverse roster_2026.csv; status ACT; QB/RB/WR/TE/K plus 32 NFL team D/ST entries",
               "sourceUpdated": datetime.now(timezone.utc).isoformat(),
               "count": len(roster),
               "players": roster
