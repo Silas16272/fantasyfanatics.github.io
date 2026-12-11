@@ -103,13 +103,65 @@ async function json(url){let last;for(let attempt=0;attempt<2;attempt++){try{let
 function newsDate(a){let d=new Date(a.published||a.lastModified||a.date||'');return isNaN(d)?'':d.toLocaleString();}
 async function loadNews(force){let status=document.getElementById('newsStatus'),list=document.getElementById('newsList');if(!list)return;if(status)status.textContent='Checking ESPN for the latest NFL headlines…';try{let d=await json(ESPN+'/news?limit=20');let items=d.articles||d.headlines||[];if(!items.length)throw new Error('The news feed returned no articles.');list.innerHTML=items.slice(0,20).map(a=>{let h=a.headline||a.title||'NFL update',desc=a.description||a.summary||a.story||'',link=(a.links&&a.links.web&&a.links.web.href)||a.link||'#',when=newsDate(a);return '<article class="card"><div class="muted">'+esc(when||'Latest NFL update')+'</div><h3>'+esc(h)+'</h3><p class="muted">'+esc(desc)+'</p><a href="'+esc(link)+'" target="_blank" rel="noopener noreferrer" style="color:#72aaff">Read story ↗</a></article>';}).join('');if(status)status.textContent='Showing '+Math.min(items.length,20)+' recent NFL stories. Last checked: '+new Date().toLocaleString()+'.';}catch(e){if(status)status.textContent='NFL news could not load: '+e.message+'. Try Refresh news.';list.innerHTML='<div class="card">The live news feed is temporarily unavailable. Please try again shortly.</div>';}}
 async function pool(items,limit,fn){let i=0;let workers=Array.from({length:Math.min(limit,items.length)},async()=>{while(i<items.length){let n=i++;try{await fn(items[n],n);}catch(e){}}});await Promise.all(workers);}
-async function loadData(force){if(loading)return;loading=true;let status=document.getElementById('loadStatus');if(status)status.textContent='Loading the built-in NFL player database…';try{let response=await fetch('./players.json',{cache:'no-store'});if(!response.ok)throw new Error('Local roster file returned '+response.status);let data=await response.json();let teamNames=Object.fromEntries(NFL_TEAMS.map(t=>[t[1],t[2]]));let all=(data.players||[]).map(p=>({id:p.espnId||('sleeper-'+p.id),photoId:p.espnId||'',displayName:p.name,fullName:p.name,teamAbbr:p.team,teamName:teamNames[p.team]||p.team,position:{abbreviation:p.position||'Other'},jersey:p.jersey||'',stats:{},ppr:0,hasStats:false,statsPending:true,grade:null}));if(!all.length)throw new Error('The built-in roster file is empty.');players=all;players.forEach(p=>p.grade=getRotoGrade(p));let seasonMatched=0;try{seasonMatched=await loadSeasonStats();}catch(statsError){console.warn('Season stats unavailable',statsError);players.forEach(p=>p.statsPending=false);}give=[];get=[];renderPlayers();renderHome();setupSelects();renderTrade();if(status)status.textContent='Loaded '+players.length+' active roster players across '+new Set(players.map(p=>p.teamAbbr)).size+' NFL teams. '+(seasonMatched?'Loaded 2026 official PPR stats for '+seasonMatched+' players from nflverse.':'The roster is ready, but the 2026 stats feed could not be reached. Tap Refresh data to retry.')+' ESPN is used only for NFL news.';}catch(e){if(status)status.textContent='Built-in player database could not load: '+e.message+'. Try refreshing the page.';}finally{loading=false;}}
+async function loadData(force){
+ if(loading)return;
+ loading=true;
+ const status=document.getElementById('loadStatus');
+ if(status)status.textContent='Loading the built-in NFL player database…';
+ try{
+  const response=await fetch('./players.json',{cache:'no-store'});
+  if(!response.ok)throw new Error('Local roster file returned '+response.status);
+  const data=await response.json();
+  const teamNames=Object.fromEntries(NFL_TEAMS.map(t=>[t[1],t[2]]));
+  players=(data.players||[]).map(p=>({id:p.espnId||('sleeper-'+p.id),photoId:p.espnId||'',displayName:p.name,fullName:p.name,teamAbbr:p.team,teamName:teamNames[p.team]||p.team,position:{abbreviation:p.position||'Other'},jersey:p.jersey||'',stats:{},ppr:0,hasStats:false,statsPending:true,grade:null}));
+  if(!players.length)throw new Error('The built-in roster file is empty.');
+  players.forEach(p=>p.grade=getRotoGrade(p));
+  give=[];get=[];
+  renderPlayers();renderHome();setupSelects();renderTrade();
+  if(status)status.textContent='Loaded '+players.length+' roster players. Loading 2026 season PPR points separately…';
+  loading=false;
+  loadSeasonStats().then(matched=>{
+   renderPlayers();renderHome();
+   if(status)status.textContent='Loaded '+players.length+' players and 2026 season PPR points for '+matched+' players.';
+  }).catch(err=>{
+   players.forEach(p=>p.statsPending=false);
+   renderPlayers();renderHome();
+   if(status)status.textContent='Roster loaded. Season points could not load: '+err.message+'.';
+  });
+ }catch(e){
+  if(status)status.textContent='Built-in player database could not load: '+e.message+'. Try refreshing the page.';
+  loading=false;
+ }
+}
 function initialsAvatar(name){let initials=String(name||'NFL').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'NFL';let svg='<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" rx="60" fill="#22334d"/><text x="60" y="70" text-anchor="middle" font-family="Arial" font-size="38" font-weight="700" fill="#dce8fb">'+initials+'</text></svg>';return 'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg);}
 function playerPhoto(p){return p.photoId?'https://a.espncdn.com/i/headshots/nfl/players/full/'+encodeURIComponent(p.photoId)+'.png':initialsAvatar(p.displayName||p.fullName);}
 function fallbackPhoto(img){img.onerror=null;img.src=initialsAvatar(img.alt||'NFL player');img.classList.add('photo-fallback');img.style.display='block';}
 function parseCsvLine(line){let out=[],v='',q=false;for(let i=0;i<line.length;i++){let c=line[i];if(c==='"'&&q&&line[i+1]==='"'){v+='"';i++;}else if(c==='"')q=!q;else if(c===','&&!q){out.push(v);v='';}else v+=c;}out.push(v);return out;}
-async function loadSeasonStats(){const response=await fetch('./stats.json?v=20261211',{cache:'no-store'});if(!response.ok)throw new Error('Site stats file is not published yet ('+response.status+').');const data=await response.json(),rows=new Map((data.players||[]).map(r=>[String(r.name||'').toLowerCase().replace(/[^a-z0-9]/g,''),r]));if(!rows.size)throw new Error('Published stats file is empty.');let matched=0;for(const p of players){const key=String(p.displayName||'').toLowerCase().replace(/[^a-z0-9]/g,''),r=rows.get(key);p.statsPending=false;if(!r)continue;const stats={passingYards:num(r.passingYards),passingTouchdowns:num(r.passingTouchdowns),interceptions:num(r.interceptions),rushingYards:num(r.rushingYards),rushingTouchdowns:num(r.rushingTouchdowns),receivingYards:num(r.receivingYards),receivingTouchdowns:num(r.receivingTouchdowns),receptions:num(r.receptions),fumblesLost:num(r.fumblesLost),fieldGoalsMade:num(r.fieldGoalsMade),extraPointsMade:num(r.extraPointsMade),gamesPlayed:num(r.gamesPlayed),fantasyPointsPpr:num(r.fantasyPointsPpr)};p.stats=stats;p.ppr=stats.fantasyPointsPpr;p.hasStats=stats.gamesPlayed>0;if(p.hasStats)matched++;}if(!matched)throw new Error('No roster players matched the published stats.');renderPlayers();renderHome();return matched;}
-function statSummary(p){let s=p.stats||{},pos=p.position.abbreviation;if(!p.hasStats)return p.statsPending?'Season stats pending':'No season stats recorded';if(pos==='QB')return statVal(s,['passingYards'])+' pass yds · '+statVal(s,['passingTouchdowns'])+' TD · '+statVal(s,['interceptions'])+' INT';if(pos==='RB')return statVal(s,['rushingYards'])+' rush yds · '+statVal(s,['rushingTouchdowns'])+' rush TD · '+statVal(s,['receptions'])+' rec';if(pos==='WR'||pos==='TE')return statVal(s,['receptions'])+' rec · '+statVal(s,['receivingYards'])+' yds · '+statVal(s,['receivingTouchdowns'])+' TD';if(pos==='K')return statVal(s,['fieldGoalsMade'])+' FG · '+statVal(s,['extraPointsMade'])+' XP';return 'Roster player';}
+async function loadSeasonStats(){
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),10000);
+ try{
+  const response=await fetch('./points.json?build=20261211',{cache:'no-store',signal:controller.signal});
+  if(!response.ok)throw new Error('Season points file returned '+response.status);
+  const data=await response.json();
+  const rows=new Map((data.players||[]).map(r=>[String(r.name||'').toLowerCase().replace(/[^a-z0-9]/g,''),r]));
+  if(!rows.size)throw new Error('Season points file is empty.');
+  let matched=0;
+  for(const p of players){
+   const key=String(p.displayName||'').toLowerCase().replace(/[^a-z0-9]/g,''),r=rows.get(key);
+   p.statsPending=false;
+   if(!r)continue;
+   p.ppr=num(r.points);p.gamesPlayed=num(r.games);p.hasStats=p.gamesPlayed>0;
+   if(p.hasStats)matched++;
+  }
+  if(!matched)throw new Error('No roster players matched season points.');
+  return matched;
+ }catch(e){
+  if(e.name==='AbortError')throw new Error('Season points request timed out');
+  throw e;
+ }finally{clearTimeout(timeout);}
+}
+function statSummary(p){let s=p.stats||{},pos=p.position.abbreviation;if(!p.hasStats)return p.statsPending?'Season points loading':'No season points recorded';if(pos==='QB')return statVal(s,['passingYards'])+' pass yds · '+statVal(s,['passingTouchdowns'])+' TD · '+statVal(s,['interceptions'])+' INT';if(pos==='RB')return statVal(s,['rushingYards'])+' rush yds · '+statVal(s,['rushingTouchdowns'])+' rush TD · '+statVal(s,['receptions'])+' rec';if(pos==='WR'||pos==='TE')return statVal(s,['receptions'])+' rec · '+statVal(s,['receivingYards'])+' yds · '+statVal(s,['receivingTouchdowns'])+' TD';if(pos==='K')return statVal(s,['fieldGoalsMade'])+' FG · '+statVal(s,['extraPointsMade'])+' XP';return 'Roster player';}
 function renderHome(){document.getElementById('activeCount').textContent=players.length||'—';document.getElementById('skillCount').textContent=players.filter(p=>['QB','RB','WR','TE','K'].includes(p.position.abbreviation)).length||'—';let top=players.filter(p=>p.grade!=null).sort((a,b)=>b.grade-a.grade).slice(0,4);document.getElementById('featured').innerHTML=top.map(p=>'<div class="card" role="button" tabindex="0" data-player-id="'+p.id+'" onclick="openPlayerProfile(this.dataset.playerId)" onkeydown="if(event.key==&quot;Enter&quot;||event.key==&quot; &quot;)openPlayerProfile(this.dataset.playerId)" style="cursor:pointer"><div class="player"><div class="player-cell"><img class="player-photo large" src="'+playerPhoto(p)+'" alt="'+esc(p.displayName||p.fullName)+'" loading="lazy" onerror="fallbackPhoto(this)"><div><b>'+esc(p.displayName||p.fullName)+'</b><div class="muted">'+esc(p.teamAbbr)+' · '+esc(p.position.abbreviation)+'</div></div></div><div class="grade">'+(p.grade==null?'N/A':p.grade.toFixed(1))+'</div></div><div class="muted">'+esc(statSummary(p))+'</div></div>').join('')||'<div class="card muted">Player grades will appear after roster data loads.</div>';}
 function renderPlayers(){let q=(document.getElementById('search')?.value||'').toLowerCase(),pos=document.getElementById('positionFilter')?.value||'',team=document.getElementById('teamFilter')?.value||'';let list=players.filter(p=>{let ppos=p.position.abbreviation||'Other';return (!q||((p.displayName||p.fullName||'').toLowerCase().includes(q)||(p.teamName||'').toLowerCase().includes(q)||(p.teamAbbr||'').toLowerCase().includes(q)))&&(!pos||ppos===pos)&&(!team||p.teamAbbr===team);}).sort((a,b)=>(b.grade||0)-(a.grade||0));let body=document.getElementById('playerRows');if(!body)return;body.innerHTML=list.map(p=>'<tr class="player-row" tabindex="0" role="button" data-player-id="'+p.id+'" aria-label="View '+esc(p.displayName||p.fullName)+' profile" onclick="openPlayerProfile(this.dataset.playerId)" onkeydown="if(event.key==&quot;Enter&quot;||event.key==&quot; &quot;)openPlayerProfile(this.dataset.playerId)"><td><div class="player-cell"><img class="player-photo" src="'+playerPhoto(p)+'" alt="'+esc(p.displayName||p.fullName)+'" loading="lazy" onerror="fallbackPhoto(this)"><div><b>'+esc(p.displayName||p.fullName)+'</b><br><span class="muted">#'+esc(p.jersey||'—')+'</span></div></div></td><td>'+esc(p.teamAbbr||p.teamName)+'</td><td>'+esc(p.position.abbreviation)+'</td><td>'+esc(statSummary(p))+'</td><td>'+(p.hasStats?p.ppr.toFixed(1):'—')+'</td><td class="gold"><b>'+(p.grade==null?'N/A':p.grade.toFixed(1))+'</b></td></tr>').join('')||'<tr><td colspan="6">No players match this search.</td></tr>';}
 function closePlayerProfile(){let el=document.getElementById('playerProfile');if(el)el.classList.remove('open');}
@@ -126,7 +178,7 @@ function openPlayerProfile(id){
  if(p.hasStats){
   if(pos==='QB'){
    let py=statVal(s,['passingYards']),pt=statVal(s,['passingTouchdowns']),ints=statVal(s,['interceptions']),cmp=statVal(s,['completionPercentage','completionPct','completion percentage']),ry=statVal(s,['rushingYards']);
-   stats=[profileMetric('Pass yards',py.toLocaleString()),profileMetric('Pass TDs',pt),profileMetric('Interceptions',ints),profileMetric('PPR points',p.ppr.toFixed(1))];
+   stats=[profileMetric('Pass yards',py.toLocaleString()),profileMetric('Pass TDs',pt),profileMetric('Interceptions',ints),profileMetric('2026 PPR points',p.ppr.toFixed(1))];
    if(py)skills.push(skillCard('Passing production',py.toLocaleString()+' yards','Measures total passing output this season.'));
    if(pt)skills.push(skillCard('Touchdown passing',pt+' TDs','Shows how often passing drives have ended in touchdowns.'));
    if(cmp)skills.push(skillCard('Completion rate',cmp+'%','Indicates accuracy on recorded pass attempts.'));
@@ -171,10 +223,44 @@ function openPlayerProfile(id){
 }
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closePlayerProfile();});
 
-function setupSelects(){let team=document.getElementById('teamFilter');if(team){let val=team.value;let opts=Array.from(new Set(players.map(p=>p.teamAbbr).filter(Boolean))).sort();team.innerHTML='<option value="">All teams</option>'+opts.map(t=>'<option>'+esc(t)+'</option>').join('');team.value=val;let pf=document.getElementById('positionFilter');if(pf){let pv=pf.value,positions=Array.from(new Set(players.map(p=>p.position.abbreviation).filter(Boolean))).sort();pf.innerHTML='<option value="">All positions</option>'+positions.map(p=>'<option>'+esc(p)+'</option>').join('');pf.value=pv;}}['giveSelect','getSelect'].forEach(id=>{let el=document.getElementById(id);if(el){let current=el.value,used=new Set([...give,...get].map(p=>String(p.id)));el.innerHTML='<option value="">Select a player…</option>'+players.filter(p=>['QB','RB','WR','TE','K'].includes(p.position.abbreviation)).sort((a,b)=>(b.grade||0)-(a.grade||0)).map(p=>'<option value="'+p.id+'" '+(used.has(String(p.id))?'disabled':'')+'>'+esc(p.displayName||p.fullName)+' ('+esc(p.position.abbreviation)+', '+(p.grade==null?'N/A':p.grade.toFixed(1))+')</option>').join('');if(current&&!used.has(String(current)))el.value=current;}});}
-function addPlayer(side){const id=side==='give'?'giveSelect':'getSelect',el=document.getElementById(id),list=side==='give'?give:get;if(!el||!el.value){document.getElementById('tradeResult').innerHTML='<div class="result">Choose a player first.</div>';return;}const p=players.find(x=>String(x.id)===String(el.value));if(!p)return;const key=String(p.displayName||p.fullName||'').trim().toLowerCase(),all=[...give,...get];if(all.some(x=>String(x.id)===String(p.id)||String(x.displayName||x.fullName||'').trim().toLowerCase()===key)){document.getElementById('tradeResult').innerHTML='<div class="result">That player is already in this trade. Choose someone else.</div>';return;}list.push(p);el.value='';setupSelects();renderTrade();}
+function syncTradeOptions(){
+ const used=new Set([...give,...get].map(p=>String(p.id)));
+ ['giveSelect','getSelect'].forEach(id=>{
+  const el=document.getElementById(id);if(!el)return;
+  Array.from(el.options).forEach((o,i)=>{if(i>0)o.disabled=used.has(String(o.value));});
+ });
+}
+function setupSelects(){
+ let team=document.getElementById('teamFilter');
+ if(team){
+  let val=team.value,opts=Array.from(new Set(players.map(p=>p.teamAbbr).filter(Boolean))).sort();
+  team.innerHTML='<option value="">All teams</option>'+opts.map(t=>'<option>'+esc(t)+'</option>').join('');
+  team.value=val;
+  let pf=document.getElementById('positionFilter');
+  if(pf){let pv=pf.value,positions=Array.from(new Set(players.map(p=>p.position.abbreviation).filter(Boolean))).sort();pf.innerHTML='<option value="">All positions</option>'+positions.map(p=>'<option>'+esc(p)+'</option>').join('');pf.value=pv;}
+ }
+ ['giveSelect','getSelect'].forEach(id=>{
+  const el=document.getElementById(id);if(!el)return;
+  el.innerHTML='<option value="">Select a player…</option>'+players.filter(p=>['QB','RB','WR','TE','K'].includes(p.position.abbreviation)).sort((a,b)=>(a.displayName||'').localeCompare(b.displayName||'')).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.displayName)+' ('+esc(p.position.abbreviation)+')</option>').join('');
+ });
+ syncTradeOptions();
+}
+function addPlayer(side){
+ const id=side==='give'?'giveSelect':'getSelect';
+ const el=document.getElementById(id),list=side==='give'?give:get;
+ if(!el||!el.value){document.getElementById('tradeResult').innerHTML='<div class="result">Choose a player first.</div>';return;}
+ const p=players.find(x=>String(x.id)===String(el.value));
+ if(!p)return;
+ if([...give,...get].some(x=>String(x.id)===String(p.id))){
+  document.getElementById('tradeResult').innerHTML='<div class="result">That player is already in this trade. Choose another player.</div>';return;
+ }
+ list.push(p);
+ el.selectedIndex=0;
+ syncTradeOptions();
+ renderTrade();
+}
 function renderTrade(){[['give',give],['get',get]].forEach(([side,list])=>{document.getElementById(side+'List').innerHTML=list.length?list.map((p,i)=>'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:7px 0;padding:8px;background:#0b1423;border-radius:7px"><span>'+esc(p.displayName||p.fullName)+' — '+(p.grade==null?'N/A':p.grade.toFixed(1))+'</span><button type="button" onclick="removeTradePlayer(\''+side+'\','+i+')">Remove</button></div>').join(''):'No players added';document.getElementById(side+'Total').innerText='Total: '+(list.every(p=>p.grade!=null)?list.reduce((sum,p)=>sum+p.grade,0).toFixed(1):'N/A');});document.getElementById('tradeResult').innerHTML='';}
-function removeTradePlayer(side,index){(side==='give'?give:get).splice(index,1);setupSelects();renderTrade();}
+function removeTradePlayer(side,index){(side==='give'?give:get).splice(index,1);syncTradeOptions();renderTrade();}
 function analyzeTrade(){if(!give.length||!get.length){document.getElementById('tradeResult').innerHTML='<div class="result">Add at least one player to each side first.</div>';return;}if([...give,...get].some(p=>p.grade==null)){document.getElementById('tradeResult').innerHTML='<div class="result">RotoTrade has no published value for at least one player in this trade. Remove the unlisted player or check the live RotoTrade chart. <a href="https://www.rototrade.com/trade-value-chart" target="_blank" rel="noopener noreferrer" style="color:#72aaff">Open RotoTrade ↗</a></div>';return;}let a=give.reduce((sum,p)=>sum+p.grade,0),b=get.reduce((sum,p)=>sum+p.grade,0),gap=Math.abs(a-b),pct=gap/Math.max(a,b,1),fair=pct<=0.10,headline=fair?'FAIR TRADE':'NOT FAIR',detail=fair?'The values are within 10% of each other — pretty even.':(a>b?'Your team gets the higher-value side.':'Your team gives away the higher-value side.'),gif=fair?ROTO_YES_GIF:ROTO_NO_GIF;document.getElementById('tradeResult').innerHTML='<div class="result"><b>'+headline+'</b><br>Your Team Gets: '+a.toFixed(1)+'<br>Your Team Gives: '+b.toFixed(1)+'<br>Value Gap: '+gap.toFixed(1)+' ('+(pct*100).toFixed(1)+'%)<br><br>'+detail+'<br><img src="'+gif+'" alt="Funny trade reaction GIF" loading="lazy" style="display:block;max-width:220px;width:100%;max-height:190px;object-fit:contain;border-radius:10px;margin:14px auto 4px" onerror="this.style.display=\'none\'"><span class="muted">RotoTrade Redraft PPR values · 10% fairness threshold. Values may change when RotoTrade updates its chart.</span></div>';}
 function gradeTeam(){let n=Number(document.getElementById('teamGrade').value);if(!Number.isFinite(n)||n<0||n>99){document.getElementById('teamResult').innerHTML='<div class="result">Enter a rating from 0 to 99.</div>';return;}let label=n>=90?'Elite':n>=82?'Excellent':n>=74?'Strong':n>=65?'Competitive':'Needs improvement';document.getElementById('teamResult').innerHTML='<div class="result"><b>'+label+'</b><br>Sample team rating: '+n+'/99</div>';}
 loadData(false);
