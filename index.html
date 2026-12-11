@@ -61,8 +61,8 @@ footer{text-align:center;color:var(--muted);padding:30px;font-size:12px}
 <p class="muted">Values are from RotoTrade Redraft PPR. <a href='https://www.rototrade.com/trade-value-chart' target='_blank' rel='noopener noreferrer' style='color:#72aaff'>Open live RotoTrade chart ↗</a></p>
 </section>
 <section id="trades" class="hidden"><div class="section-title"><h2>Trade Analyzer</h2></div><p class="muted">Compare players using RotoTrade Redraft PPR values. Unlisted players show N/A.</p>
-<div class="grid"><div class="card"><h3>Your Team Gets</h3><select id="giveSelect"><option value="">Select a player…</option></select><button onclick="addPlayer('give')">Add Player +</button><div id="giveList" class="muted" style="margin-top:15px">No players added</div><h3 id="giveTotal" class="gold">Total: 0</h3></div>
-<div class="card"><h3>Your Team Gives</h3><select id="getSelect"><option value="">Select a player…</option></select><button onclick="addPlayer('get')">Add Player +</button><div id="getList" class="muted" style="margin-top:15px">No players added</div><h3 id="getTotal" class="gold">Total: 0</h3></div></div>
+<div class="grid"><div class="card"><h3>Your Team Gets</h3><input id="giveSelect" list="givePlayers" placeholder="Type a player name…" autocomplete="off"><datalist id="givePlayers"></datalist><button type="button" onclick="addPlayer('give')">Add Player +</button><div id="giveList" class="muted" style="margin-top:15px">No players added</div><h3 id="giveTotal" class="gold">Total: 0</h3></div>
+<div class="card"><h3>Your Team Gives</h3><input id="getSelect" list="getPlayers" placeholder="Type a player name…" autocomplete="off"><datalist id="getPlayers"></datalist><button type="button" onclick="addPlayer('get')">Add Player +</button><div id="getList" class="muted" style="margin-top:15px">No players added</div><h3 id="getTotal" class="gold">Total: 0</h3></div></div>
 <button class="action" onclick="analyzeTrade()">Analyze Trade</button><div id="tradeResult"></div></section>
 <section id="grades" class="hidden"><div class="section-title"><h2>Team Grades</h2></div><div class="card"><h3>Evaluate Your Fantasy Team</h3><p class="muted">Enter your team's average player rating to see a sample evaluation.</p><label for="teamGrade">Average player rating (0–99)</label><input type="number" id="teamGrade" min="0" max="99" placeholder="Example: 85"><button class="action" onclick="gradeTeam()">Grade My Team</button><div id="teamResult"></div></div></section>
 </main>
@@ -190,60 +190,36 @@ function openPlayerProfile(id){
  let photo=document.getElementById('profilePhoto');photo.src=playerPhoto(p);photo.alt=name+' headshot';photo.onerror=function(){fallbackPhoto(this);};
  let stats=[],skills=[],why=[];
  if(p.hasStats){
-  if(pos==='QB'){
-   let py=statVal(s,['passingYards']),pt=statVal(s,['passingTouchdowns']),ints=statVal(s,['interceptions']),cmp=statVal(s,['completionPercentage','completionPct','completion percentage']),ry=statVal(s,['rushingYards']);
-   stats=[profileMetric('Pass yards',py.toLocaleString()),profileMetric('Pass TDs',pt),profileMetric('Interceptions',ints),profileMetric('2026 PPR points',p.ppr.toFixed(1))];
-   if(py)skills.push(skillCard('Passing production',py.toLocaleString()+' yards','Measures total passing output this season.'));
-   if(pt)skills.push(skillCard('Touchdown passing',pt+' TDs','Shows how often passing drives have ended in touchdowns.'));
-   if(cmp)skills.push(skillCard('Completion rate',cmp+'%','Indicates accuracy on recorded pass attempts.'));
-   if(ry)skills.push(skillCard('Mobility',ry.toLocaleString()+' rush yards','Adds value when the quarterback contributes as a runner.'));
-   if(py)why.push('Passing production: '+py.toLocaleString()+' yards'+(pt?' and '+pt+' passing touchdowns':'')+'.');
-   if(cmp)why.push('Accuracy: '+cmp+'% completion rate.');
-  }else if(pos==='RB'){
-   let ry=statVal(s,['rushingYards']),rt=statVal(s,['rushingTouchdowns']),rec=statVal(s,['receptions']),recy=statVal(s,['receivingYards']),ypc=statVal(s,['yardsPerRushAttempt','yardsPerCarry']);
-   stats=[profileMetric('Rush yards',ry.toLocaleString()),profileMetric('Rush TDs',rt),profileMetric('Receptions',rec),profileMetric('PPR points',p.ppr.toFixed(1))];
-   if(ry)skills.push(skillCard('Rushing workload',ry.toLocaleString()+' yards','Shows rushing output as a ball carrier.'));
-   if(ypc)skills.push(skillCard('Yards per carry',ypc.toFixed(1),'Shows average yardage gained on each rushing attempt.'));
-   if(rec||recy)skills.push(skillCard('Receiving role',rec+' catches · '+recy+' yards','Receiving production adds value in PPR formats.'));
-   if(rt)skills.push(skillCard('Scoring',rt+' rushing TDs','Records touchdowns scored on rushing plays.'));
-   if(ry)why.push('Ground production: '+ry.toLocaleString()+' rushing yards'+(rt?' and '+rt+' rushing touchdowns':'')+'.');
-   if(rec||recy)why.push('Receiving contribution: '+rec+' catches for '+recy+' yards.');
-  }else if(pos==='WR'||pos==='TE'){
-   let rec=statVal(s,['receptions']),ry=statVal(s,['receivingYards']),td=statVal(s,['receivingTouchdowns']),ypr=statVal(s,['yardsPerReception','yardsPerCatch']);
-   stats=[profileMetric('Receptions',rec),profileMetric('Receiving yards',ry.toLocaleString()),profileMetric('Rec. TDs',td),profileMetric('PPR points',p.ppr.toFixed(1))];
-   if(rec)skills.push(skillCard('Catching volume',rec+' receptions','Shows how frequently the player has completed catches.'));
-   if(ry)skills.push(skillCard('Yardage production',ry.toLocaleString()+' yards','Measures how much field position the player has gained as a receiver.'));
-   if(ypr)skills.push(skillCard('Yards per catch',ypr.toFixed(1),'Shows average yardage gained on each reception.'));
-   if(td)skills.push(skillCard('Scoring threat',td+' receiving TDs','Records touchdowns scored as a receiver.'));
-   if(rec||ry)why.push('Receiving production: '+rec+' catches for '+ry.toLocaleString()+' yards'+(td?' and '+td+' touchdowns':'')+'.');
-   if(ypr)why.push('Big-play indicator: '+ypr.toFixed(1)+' yards per reception.');
-  }else if(pos==='K'){
-   let fg=statVal(s,['fieldGoalsMade']),att=statVal(s,['fieldGoalsAttempted']),xp=statVal(s,['extraPointsMade']),pct=att?Math.round(fg/att*100):0;
-   stats=[profileMetric('Field goals',fg+'/'+att),profileMetric('FG rate',att?pct+'%':'—'),profileMetric('Extra points',xp),profileMetric('PPR points',p.ppr.toFixed(1))];
-   if(att)skills.push(skillCard('Field-goal accuracy',pct+'%','Made field goals divided by attempts.'));
-   if(xp)skills.push(skillCard('Extra-point production',xp+' made','Tracks scoring after touchdowns.'));
-   if(fg)why.push('Scoring production: '+fg+' field goals made from '+att+' attempts.');
-  }
+  const py=statVal(s,['passingYards']),pt=statVal(s,['passingTouchdowns']),ints=statVal(s,['interceptions']);
+  const ry=statVal(s,['rushingYards']),rt=statVal(s,['rushingTouchdowns']);
+  const rec=statVal(s,['receptions']),recy=statVal(s,['receivingYards']),rectd=statVal(s,['receivingTouchdowns']);
+  const fg=statVal(s,['fieldGoalsMade']),xp=statVal(s,['extraPointsMade']),fum=statVal(s,['fumblesLost']);
+  stats=[profileMetric('Games played',p.gamesPlayed),profileMetric('PPR points',p.ppr.toFixed(1))];
+  if(pos==='QB')stats.push(profileMetric('Passing yards',py.toLocaleString()),profileMetric('Passing TDs',pt),profileMetric('Interceptions',ints),profileMetric('Rushing yards',ry.toLocaleString()),profileMetric('Rushing TDs',rt));
+  else if(pos==='RB')stats.push(profileMetric('Rushing yards',ry.toLocaleString()),profileMetric('Rushing TDs',rt),profileMetric('Receptions',rec),profileMetric('Receiving yards',recy.toLocaleString()),profileMetric('Receiving TDs',rectd));
+  else if(pos==='WR'||pos==='TE')stats.push(profileMetric('Receptions',rec),profileMetric('Receiving yards',recy.toLocaleString()),profileMetric('Receiving TDs',rectd),profileMetric('Rushing yards',ry.toLocaleString()),profileMetric('Rushing TDs',rt));
+  else if(pos==='K')stats.push(profileMetric('Field goals made',fg),profileMetric('Extra points made',xp));
+  else stats.push(profileMetric('Passing yards',py.toLocaleString()),profileMetric('Passing TDs',pt),profileMetric('Rushing yards',ry.toLocaleString()),profileMetric('Rushing TDs',rt),profileMetric('Receptions',rec),profileMetric('Receiving yards',recy.toLocaleString()),profileMetric('Receiving TDs',rectd));
+  stats.push(profileMetric('Fumbles lost',fum));
+  if(pos==='QB'&&py)skills.push(skillCard('Passing production',py.toLocaleString()+' yards · '+pt+' TDs','Recorded passing output this season.'));
+  if((pos==='RB'||pos==='QB')&&ry)skills.push(skillCard('Rushing production',ry.toLocaleString()+' yards · '+rt+' TDs','Recorded rushing output this season.'));
+  if((pos==='WR'||pos==='TE'||pos==='RB')&&(rec||recy))skills.push(skillCard('Receiving production',rec+' catches · '+recy.toLocaleString()+' yards · '+rectd+' TDs','Recorded receiving output this season.'));
+  if(pos==='K')skills.push(skillCard('Kicking production',fg+' field goals · '+xp+' extra points','Recorded kicking output this season.'));
+  if(fum)skills.push(skillCard('Ball security',fum+' fumbles lost','Recorded fumbles lost this season.'));
+  why.push('2026 season totals are shown above, along with '+p.ppr.toFixed(1)+' PPR fantasy points across '+p.gamesPlayed+' games.');
  }else{
-  stats=[profileMetric('PPR points','—','Season stats unavailable'),profileMetric('RotoTrade value',p.grade==null?'N/A':p.grade.toFixed(1),'Chart value')];
+  stats=[profileMetric('Season stats','Unavailable','No matching 2026 stat record')];
+  skills.push(skillCard('Season stats','Not available','No matching season stat record was found for this player.'));
+  why.push('Season statistics are unavailable for this roster entry.');
  }
- if(!p.hasStats){skills.push(skillCard('Season stats','Not available yet','The roster entry is available, but ESPN has not returned usable season statistics.'));why.push('A complete performance assessment is not available until season statistics load.');}
- if(!skills.length)skills.push(skillCard('Position role',pos,'Position identified from the ESPN roster. Detailed skill indicators appear when supporting stats are available.'));
- if(!why.length&&p.hasStats)why.push('The available statistics are limited, so this profile avoids guessing about the player’s strengths.');
  document.getElementById('profileStats').innerHTML=stats.join('');
  document.getElementById('profileSkills').innerHTML=skills.join('');
  document.getElementById('profileWhy').textContent=why.join(' ');
- let modal=document.getElementById('playerProfile');modal.classList.add('open');
+ document.getElementById('playerProfile').classList.add('open');
 }
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closePlayerProfile();});
 
-function syncTradeOptions(){
- // Keep every roster player selectable; duplicate protection is handled by addPlayer().
- ['giveSelect','getSelect'].forEach(id=>{
-  const el=document.getElementById(id);if(!el)return;
-  Array.from(el.options).forEach(o=>{o.disabled=false;});
- });
-}
+function syncTradeOptions(){}
 function setupSelects(){
  let team=document.getElementById('teamFilter');
  if(team){
@@ -253,20 +229,18 @@ function setupSelects(){
   let pf=document.getElementById('positionFilter');
   if(pf){let pv=pf.value,positions=Array.from(new Set(players.map(p=>p.position.abbreviation).filter(Boolean))).sort();pf.innerHTML='<option value="">All positions</option>'+positions.map(p=>'<option>'+esc(p)+'</option>').join('');pf.value=pv;}
  }
- ['giveSelect','getSelect'].forEach(id=>{
-  const el=document.getElementById(id);if(!el)return;
-  el.innerHTML='<option value="">Select a player…</option>'+players.filter(p=>['QB','RB','WR','TE','K'].includes(p.position.abbreviation)).sort((a,b)=>(a.displayName||'').localeCompare(b.displayName||'')).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.displayName)+' ('+esc(p.position.abbreviation)+')</option>').join('');
- });
- syncTradeOptions();
+ const opts=players.filter(p=>['QB','RB','WR','TE','K'].includes(p.position.abbreviation)).sort((a,b)=>(a.displayName||'').localeCompare(b.displayName||'')).map(p=>'<option value="'+esc(p.displayName||p.fullName)+'"></option>').join('');
+ ['givePlayers','getPlayers'].forEach(id=>{const list=document.getElementById(id);if(list)list.innerHTML=opts;});
 }
 function addPlayer(side){
  const id=side==='give'?'giveSelect':'getSelect',el=document.getElementById(id),list=side==='give'?give:get;
  const result=document.getElementById('tradeResult');
- if(!el||!el.value){if(result)result.innerHTML='<div class="result">Choose a player first.</div>';return;}
- const p=players.find(x=>String(x.id)===String(el.value));
- if(!p){if(result)result.innerHTML='<div class="result">That player could not be found. Refresh the player list and try again.</div>';return;}
+ const chosen=String(el?.value||'').trim().toLowerCase();
+ if(!chosen){if(result)result.innerHTML='<div class="result">Type or select a player first.</div>';return;}
+ const p=players.find(x=>String(x.displayName||x.fullName||'').trim().toLowerCase()===chosen);
+ if(!p){if(result)result.innerHTML='<div class="result">Choose a player from the suggested player list.</div>';return;}
  if([...give,...get].some(x=>String(x.id)===String(p.id))){
-  if(result)result.innerHTML='<div class="result">That player is already in this trade. Choose a different player.</div>';return;
+  if(result)result.innerHTML='<div class="result">That player is already in this trade. Choose someone else.</div>';return;
  }
  list.push(p);
  el.value='';
