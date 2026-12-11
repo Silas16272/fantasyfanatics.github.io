@@ -28,7 +28,7 @@ footer{text-align:center;color:var(--muted);padding:30px;font-size:12px}
 </head>
 <body>
 <header><div><div class="logo">FANTASY <span>FANATICS</span></div><div class="tag">DOMINATE YOUR LEAGUE.</div></div>
-<nav><button class="active" onclick="showPage('home',this)">Home</button><button onclick="showPage('players',this)">Players</button><button onclick="showPage('trades',this)">Trade Analyzer</button><button onclick="showPage('grades',this)">Team Grades</button></nav></header>
+<nav><button class="active" onclick="showPage('home',this)">Home</button><button onclick="showPage('players',this)">Players</button><button onclick="showPage('news',this)">NFL News</button><button onclick="showPage('trades',this)">Trade Analyzer</button><button onclick="showPage('grades',this)">Team Grades</button></nav></header>
 <main>
 <section id="home">
 <div class="hero"><small>THE ULTIMATE NFL FANTASY HUB</small><h1>MAKE EVERY<br><span class="blue">MOVE COUNT.</span></h1>
@@ -40,6 +40,12 @@ footer{text-align:center;color:var(--muted);padding:30px;font-size:12px}
 <div class="card"><div class="muted">DATA SOURCE</div><div class="stat gold">ESPN</div><div class="muted">Live roster/stat endpoint</div></div></div>
 <div class="section-title"><h2>Top Player Grades</h2><span class="muted">CURRENT-SEASON FORM</span></div><div class="grid" id="featured"></div>
 <div class="card" style="margin-top:18px"><h3>Data & ratings</h3><p class="muted">Rosters and season statistics refresh from ESPN when the page loads. Ratings are Fantasy Fanatics estimates based on current-season fantasy production (PPR scoring), adjusted by position and games played. They are not official ESPN ratings.</p></div>
+</section>
+<section id="news" class="hidden">
+<div class="section-title"><h2>Latest NFL News</h2><button onclick="loadNews(true)">Refresh news ↻</button></div>
+<p class="status" id="newsStatus" role="status">Loading the latest NFL headlines…</p>
+<div id="newsList" class="grid"><div class="card muted">Fetching NFL news…</div></div>
+<p class="muted">Headlines and summaries are provided by ESPN. News refreshes when the site opens and when you tap Refresh news.</p>
 </section>
 <section id="players" class="hidden">
 <div class="section-title"><h2>Active NFL Player Database</h2><button onclick="loadData(true)">Refresh data ↻</button></div>
@@ -63,7 +69,7 @@ function showPage(page,btn){document.querySelectorAll('main section').forEach(s=
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function num(v){if(typeof v==='number')return v;let n=Number(String(v==null?'':v).replace(/,/g,''));return Number.isFinite(n)?n:0;}
 function getTeamList(data){let a=data.sports&&data.sports[0]&&data.sports[0].leagues&&data.sports[0].leagues[0]&&data.sports[0].leagues[0].teams;if(a)return a.map(x=>x.team||x);return data.teams||[];}
-function flattenRoster(data,team){let out=[];function walk(x){if(Array.isArray(x)){x.forEach(walk);return;}if(!x||typeof x!=='object')return;if(x.id&&x.position&&x.status){out.push(Object.assign({},x,{teamName:team.displayName||team.name||team.abbreviation,teamAbbr:team.abbreviation||'',teamId:team.id}));return;}Object.keys(x).forEach(k=>walk(x[k]));}walk(data.athletes||data);return out;}
+function flattenRoster(data,team){let out=[];function walk(x){if(Array.isArray(x)){x.forEach(walk);return;}if(!x||typeof x!=='object')return;let pos=x.position&&(x.position.abbreviation||x.position.name||x.position);if(x.id&&pos&&(x.fullName||x.displayName||x.firstName)){let st=x.status||{};let typ=String(st.type||st.abbreviation||st.name||'').toLowerCase();if(!typ||typ==='active'||typ==='act'||typ.includes('active'))out.push(Object.assign({},x,{position:typeof x.position==='string'?{abbreviation:x.position}:x.position,teamName:team.displayName||team.name||team.abbreviation,teamAbbr:team.abbreviation||'',teamId:team.id}));return;}Object.keys(x).forEach(k=>walk(x[k]));}walk(data.athletes||data);return out;}
 function parseStats(data){let out={};function walk(x){if(!x)return;if(Array.isArray(x)){x.forEach(walk);return;}if(typeof x!=='object')return;if(x.name&&('value'in x||'displayValue'in x)){out[String(x.name).toLowerCase().replace(/[^a-z0-9]/g,'')]=num(x.value!=null?x.value:x.displayValue);}Object.keys(x).forEach(k=>{if(k==='stats'||k==='categories'||k==='splits'||k==='labels'||k==='statistics')walk(x[k]);});}walk(data);return out;}
 function statVal(s,names){for(let n of names){let key=n.toLowerCase().replace(/[^a-z0-9]/g,'');if(s[key]!=null)return s[key];}return 0;}
 function fantasyPoints(p,s){let pos=p.position.abbreviation;let passY=statVal(s,['passingYards','passing yards']),passTD=statVal(s,['passingTouchdowns','passing touchdowns']),ints=statVal(s,['interceptions','interceptions thrown']),rushY=statVal(s,['rushingYards','rushing yards']),rushTD=statVal(s,['rushingTouchdowns','rushing touchdowns']),recY=statVal(s,['receivingYards','receiving yards']),recTD=statVal(s,['receivingTouchdowns','receiving touchdowns']),rec=statVal(s,['receptions']),lost=statVal(s,['fumblesLost','fumbles lost']),fg=statVal(s,['fieldGoalsMade','field goals made']),xp=statVal(s,['extraPointsMade','extra points made']);return passY*.04+passTD*4-ints*2+rushY*.1+rushTD*6+recY*.1+recTD*6+rec+lost*-2+fg*3+xp;}
@@ -72,7 +78,9 @@ function gradePlayer(p){let s=p.stats||{},pos=p.position.abbreviation,ppg=p.ppr/
 if(!p.hasStats){return 55;}
 if(pos==='QB')rating=48+ppg*1.55;else if(pos==='RB')rating=45+ppg*2.05;else if(pos==='WR')rating=45+ppg*2.15;else if(pos==='TE')rating=43+ppg*2.7;else if(pos==='K')rating=48+ppg*2.0;else rating=50+ppg*1.3;
 let sample=Math.min(1,gamesPlayed(s)/5);rating=60+(rating-60)*(.55+.45*sample);return Math.max(40,Math.min(99,Math.round(rating)));}
-async function json(url){let r=await fetch(url);if(!r.ok)throw new Error('ESPN returned '+r.status);return r.json();}
+async function json(url){let r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('ESPN returned '+r.status);return r.json();}
+function newsDate(a){let d=new Date(a.published||a.lastModified||a.date||'');return isNaN(d)?'':d.toLocaleString();}
+async function loadNews(force){let status=document.getElementById('newsStatus'),list=document.getElementById('newsList');if(!list)return;if(status)status.textContent='Checking ESPN for the latest NFL headlines…';try{let d=await json(ESPN+'/news?limit=20');let items=d.articles||d.headlines||[];if(!items.length)throw new Error('The news feed returned no articles.');list.innerHTML=items.slice(0,20).map(a=>{let h=a.headline||a.title||'NFL update',desc=a.description||a.summary||a.story||'',link=(a.links&&a.links.web&&a.links.web.href)||a.link||'#',when=newsDate(a);return '<article class="card"><div class="muted">'+esc(when||'Latest NFL update')+'</div><h3>'+esc(h)+'</h3><p class="muted">'+esc(desc)+'</p><a href="'+esc(link)+'" target="_blank" rel="noopener noreferrer" style="color:#72aaff">Read story ↗</a></article>';}).join('');if(status)status.textContent='Showing '+Math.min(items.length,20)+' recent NFL stories. Last checked: '+new Date().toLocaleString()+'.';}catch(e){if(status)status.textContent='NFL news could not load: '+e.message+'. Try Refresh news.';list.innerHTML='<div class="card">The live news feed is temporarily unavailable. Please try again shortly.</div>';}}
 async function pool(items,limit,fn){let i=0;let workers=Array.from({length:Math.min(limit,items.length)},async()=>{while(i<items.length){let n=i++;try{await fn(items[n],n);}catch(e){}}});await Promise.all(workers);}
 async function loadData(force){if(loading)return;loading=true;let status=document.getElementById('loadStatus');if(status)status.textContent='Loading active NFL rosters…';try{
 let teamsData=await json(ESPN+'/teams?limit=100');let teams=getTeamList(teamsData);if(!teams.length)throw new Error('Could not read the NFL team list.');
@@ -93,4 +101,5 @@ function renderTrade(){[['give',give],['get',get]].forEach(([side,list])=>{docum
 function analyzeTrade(){if(!give.length||!get.length){document.getElementById('tradeResult').innerHTML='<div class="result">Add at least one player to each side first.</div>';return;}let a=give.reduce((s,p)=>s+(p.grade||55),0),b=get.reduce((s,p)=>s+(p.grade||55),0),d=a-b;document.getElementById('tradeResult').innerHTML='<div class="result"><b>Fantasy Fanatics rating comparison</b><br>Your Team Gets: '+a+'<br>Your Team Gives: '+b+'<br><br>'+(d>0?'Incoming side has the higher combined rating.':d<0?'Outgoing side has the higher combined rating.':'Both sides have equal combined ratings.')+'<br><span class="muted">Also consider league scoring, roster needs, player availability and future outlook.</span></div>';}
 function gradeTeam(){let n=Number(document.getElementById('teamGrade').value);if(!Number.isFinite(n)||n<0||n>99){document.getElementById('teamResult').innerHTML='<div class="result">Enter a rating from 0 to 99.</div>';return;}let label=n>=90?'Elite':n>=82?'Excellent':n>=74?'Strong':n>=65?'Competitive':'Needs improvement';document.getElementById('teamResult').innerHTML='<div class="result"><b>'+label+'</b><br>Sample team rating: '+n+'/99</div>';}
 loadData(false);
+loadNews(false);
 </script></body></html>
