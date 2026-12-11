@@ -64,7 +64,7 @@ footer{text-align:center;color:var(--muted);padding:30px;font-size:12px}
 <div class="section-title"><h2>Start or Sit</h2><span class="pill">2026 · PPR</span></div>
 <p class="muted">Compare two players at the same position. The recommendation uses recorded 2026 season production and PPR points per game. Matchup, injury and projected-point data are not included yet, so they will not be guessed.</p>
 <div class="card trade-search-card"><h3>Find players</h3>
- <label for="ssPosition" class="muted">Position filter</label><select id="ssPosition" onchange="renderStartSitSearch()"><option value="">All positions</option><option value="QB">Quarterback</option><option value="RB">Running back</option><option value="WR">Wide receiver</option><option value="TE">Tight end</option><option value="K">Kicker</option><option value="DST">Team defense (D/ST)</option></select>
+ <p class="muted">Type a player name below — no dropdown needed.</p>
  <input id="startSitSearch" type="search" placeholder="Type a player name…" autocomplete="off" oninput="renderStartSitSearch()">
  <div id="startSitSearchResults" class="trade-search-results"><span class="muted">Start typing a player name to add them to your comparison.</span></div>
  <div class="grid"><div class="card"><h3>Player 1</h3><div id="ssPlayerA" class="muted">No player selected</div></div><div class="card"><h3>Player 2</h3><div id="ssPlayerB" class="muted">No player selected</div></div></div>
@@ -236,9 +236,9 @@ function clearStartSitResult(){const box=document.getElementById('startSitResult
 function renderStartSitSearch(){
  const input=document.getElementById('startSitSearch'),box=document.getElementById('startSitSearchResults');
  if(!input||!box)return;
- const q=input.value.trim().toLowerCase(),pos=document.getElementById('ssPosition')?.value||'';
+ const q=input.value.trim().toLowerCase();
  if(!q){box.innerHTML='<span class="muted">Start typing a player name to add them to your comparison.</span>';return;}
- const matches=players.filter(p=>(!pos||p.position?.abbreviation===pos)&&['QB','RB','WR','TE','K','DST'].includes(p.position?.abbreviation)&&String(p.displayName||p.fullName||'').toLowerCase().includes(q)).slice(0,12);
+ const matches=players.filter(p=>['QB','RB','WR','TE','K','DST'].includes(p.position?.abbreviation)&&String(p.displayName||p.fullName||'').toLowerCase().includes(q)).slice(0,12);
  box.innerHTML=matches.length?matches.map(p=>'<div class="trade-search-row"><span><b>'+esc(p.displayName||p.fullName)+'</b> <span class="muted">'+esc(p.teamAbbr)+' · '+esc(p.position.abbreviation)+'</span></span><div class="trade-search-actions"><button type="button" onclick="selectStartSitPlayer(1,\''+esc(p.id)+'\')">Choose as Player 1</button><button type="button" onclick="selectStartSitPlayer(2,\''+esc(p.id)+'\')">Choose as Player 2</button></div></div>').join(''):'<span class="muted">No matching players found.</span>';
 }
 function startSitSelectionMarkup(p,slot){
