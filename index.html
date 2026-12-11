@@ -21,7 +21,7 @@ input,select{background:#0b1423;color:white;border:1px solid #344760;border-radi
 input{width:100%}select{width:100%}table{width:100%;border-collapse:collapse;min-width:690px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);font-size:13px}
 th{color:var(--muted);font-size:11px;text-transform:uppercase;position:sticky;top:0;background:#111b2c}.table-wrap{overflow:auto;max-height:70vh;border:1px solid #29384d;border-radius:10px}
 .hidden{display:none}.action{background:var(--blue);border:0;padding:12px 18px;margin-top:8px}.result{margin-top:15px;padding:16px;background:#14243a;border-radius:10px;line-height:1.6}
-.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}.status{display:none;color:var(--gold);font-size:12px;line-height:1.5}.pill{display:inline-block;padding:4px 7px;border-radius:6px;background:#1b2d48;color:#bcd5ff;font-size:11px}
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}.trade-search-card{margin:14px 0}.trade-search-results{display:grid;gap:8px;margin-top:10px}.trade-search-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;background:#0b1423;border:1px solid #29384d;border-radius:8px}.trade-search-actions{display:flex;gap:6px;flex-wrap:wrap}.trade-search-actions button{font-size:12px;padding:7px 9px;white-space:nowrap}@media(max-width:520px){.trade-search-row{align-items:flex-start;flex-direction:column}.trade-search-actions{width:100%}.trade-search-actions button{flex:1}}.status{display:none;color:var(--gold);font-size:12px;line-height:1.5}.pill{display:inline-block;padding:4px 7px;border-radius:6px;background:#1b2d48;color:#bcd5ff;font-size:11px}
 footer{text-align:center;color:var(--muted);padding:30px;font-size:12px}
 .player-cell{display:flex;align-items:center;gap:10px;min-width:0;flex:1}.player-cell>div{min-width:0;overflow-wrap:anywhere}.player{min-width:0}.player .grade{flex:0 0 auto}.grid>.card{min-width:0;overflow:hidden}.player-photo{width:42px;height:42px;border-radius:50%;object-fit:cover;object-position:center;background:#22334d;border:1px solid #405574;flex:0 0 42px;display:block}.player-photo.large{width:54px;height:54px}
 .player-row{cursor:pointer}.player-row:hover{background:#172943}.player-row:focus{outline:2px solid var(--blue);outline-offset:-2px}
@@ -61,6 +61,7 @@ footer{text-align:center;color:var(--muted);padding:30px;font-size:12px}
 <p class="muted">Values are from RotoTrade Redraft PPR. <a href='https://www.rototrade.com/trade-value-chart' target='_blank' rel='noopener noreferrer' style='color:#72aaff'>Open live RotoTrade chart ↗</a></p>
 </section>
 <section id="trades" class="hidden"><div class="section-title"><h2>Trade Analyzer</h2></div><p class="muted">Compare players using RotoTrade Redraft PPR values. Unlisted players show N/A.</p>
+<div class="card trade-search-card"><h3>Find players</h3><input id="tradePlayerSearch" type="search" placeholder="Search any player by name…" autocomplete="off" oninput="renderTradeSearch()"><div id="tradeSearchResults" class="trade-search-results"><span class="muted">Start typing a player name to add them to either side.</span></div></div>
 <div class="grid"><div class="card"><h3>Your Team Gets</h3><input id="giveSelect" list="givePlayers" placeholder="Type a player name…" autocomplete="off"><datalist id="givePlayers"></datalist><button type="button" onclick="addPlayer('give')">Add Player +</button><div id="giveList" class="muted" style="margin-top:15px">No players added</div><h3 id="giveTotal" class="gold">Total: 0</h3></div>
 <div class="card"><h3>Your Team Gives</h3><input id="getSelect" list="getPlayers" placeholder="Type a player name…" autocomplete="off"><datalist id="getPlayers"></datalist><button type="button" onclick="addPlayer('get')">Add Player +</button><div id="getList" class="muted" style="margin-top:15px">No players added</div><h3 id="getTotal" class="gold">Total: 0</h3></div></div>
 <button class="action" onclick="analyzeTrade()">Analyze Trade</button><div id="tradeResult"></div></section>
@@ -95,7 +96,7 @@ function num(v){if(typeof v==='number')return v;let n=Number(String(v==null?'':v
 function getTeamList(data){let a=data.sports&&data.sports[0]&&data.sports[0].leagues&&data.sports[0].leagues[0]&&data.sports[0].leagues[0].teams;if(a)return a.map(x=>x.team||x);return data.teams||[];}
 function flattenRoster(data,team){let out=[];const inactive=/reserve|practice squad|injured|suspended|inactive|waived|released|non-football|exempt|physically unable/i;function walk(x){if(Array.isArray(x)){x.forEach(walk);return;}if(!x||typeof x!=='object')return;let a=x.athlete&&typeof x.athlete==='object'?x.athlete:x;let pos=a.position&&(a.position.abbreviation||a.position.name||a.position);let name=a.fullName||a.displayName||a.firstName;if(a.id&&pos&&name){let st=x.status||a.status||{},typ=String(st.type||st.abbreviation||st.name||st.displayName||'').toLowerCase();let statusText=String(st.name||st.displayName||st.type||'');if(inactive.test(statusText)||['inactive','ir','pup','suspended'].includes(typ))return;out.push(Object.assign({},a,{status:st,position:typeof a.position==='string'?{abbreviation:a.position}:a.position,displayName:a.displayName||a.fullName||name,teamName:team.displayName||team.name||team.abbreviation,teamAbbr:team.abbreviation||'',teamId:team.id}));return;}Object.keys(x).forEach(k=>{if(k!=='team')walk(x[k]);});}walk(data.athletes||data);return out;}
 function parseStats(data){let out={};function walk(x){if(!x)return;if(Array.isArray(x)){x.forEach(walk);return;}if(typeof x!=='object')return;if(x.name&&('value'in x||'displayValue'in x)){out[String(x.name).toLowerCase().replace(/[^a-z0-9]/g,'')]=num(x.value!=null?x.value:x.displayValue);}Object.keys(x).forEach(k=>{if(k==='stats'||k==='categories'||k==='splits'||k==='labels'||k==='statistics')walk(x[k]);});}walk(data);return out;}
-function statVal(s,names){for(let n of names){let key=n.toLowerCase().replace(/[^a-z0-9]/g,'');if(s[key]!=null)return s[key];}return 0;}
+function statVal(s,names){const normalize=v=>String(v).toLowerCase().replace(/[^a-z0-9]/g,'');for(let n of names){if(s[n]!=null)return num(s[n]);const key=normalize(n),found=Object.keys(s||{}).find(k=>normalize(k)===key);if(found!=null)return num(s[found]);}return 0;}
 function fantasyPoints(p,s){let pos=p.position.abbreviation;let passY=statVal(s,['passingYards','passing yards']),passTD=statVal(s,['passingTouchdowns','passing touchdowns']),ints=statVal(s,['interceptions','interceptions thrown']),rushY=statVal(s,['rushingYards','rushing yards']),rushTD=statVal(s,['rushingTouchdowns','rushing touchdowns']),recY=statVal(s,['receivingYards','receiving yards']),recTD=statVal(s,['receivingTouchdowns','receiving touchdowns']),rec=statVal(s,['receptions']),lost=statVal(s,['fumblesLost','fumbles lost']),fg=statVal(s,['fieldGoalsMade','field goals made']),xp=statVal(s,['extraPointsMade','extra points made']);return passY*.04+passTD*4-ints*2+rushY*.1+rushTD*6+recY*.1+recTD*6+rec+lost*-2+fg*3+xp;}
 function gamesPlayed(s){return Math.max(1,statVal(s,['gamesPlayed','games played','appearances'])||1);}
 function gradePlayer(p){return getRotoGrade(p);}
@@ -231,6 +232,22 @@ function setupSelects(){
  }
  const opts=players.filter(p=>['QB','RB','WR','TE','K'].includes(p.position.abbreviation)).sort((a,b)=>(a.displayName||'').localeCompare(b.displayName||'')).map(p=>'<option value="'+esc(p.displayName||p.fullName)+'"></option>').join('');
  ['givePlayers','getPlayers'].forEach(id=>{const list=document.getElementById(id);if(list)list.innerHTML=opts;});
+}
+function renderTradeSearch(){
+ const input=document.getElementById('tradePlayerSearch'),box=document.getElementById('tradeSearchResults');
+ if(!input||!box)return;
+ const q=input.value.trim().toLowerCase();
+ if(!q){box.innerHTML='<span class="muted">Start typing a player name to add them to either side.</span>';return;}
+ const matches=players.filter(p=>['QB','RB','WR','TE','K'].includes(p.position.abbreviation)&&String(p.displayName||p.fullName||'').toLowerCase().includes(q)).slice(0,10);
+ box.innerHTML=matches.length?matches.map(p=>`<div class="trade-search-row"><span><b>${esc(p.displayName||p.fullName)}</b> <span class="muted">${esc(p.teamAbbr)} · ${esc(p.position.abbreviation)}</span></span><div class="trade-search-actions"><button type="button" onclick="addSearchedPlayer('give','${esc(p.id)}')">Add to Gets +</button><button type="button" onclick="addSearchedPlayer('get','${esc(p.id)}')">Add to Gives +</button></div></div>`).join(''):'<span class="muted">No matching players found.</span>';
+}
+function addSearchedPlayer(side,id){
+ const p=players.find(x=>String(x.id)===String(id)),result=document.getElementById('tradeResult');
+ if(!p)return;
+ if([...give,...get].some(x=>String(x.id)===String(p.id))){if(result)result.innerHTML='<div class="result">That player is already in this trade. Choose someone else.</div>';return;}
+ (side==='give'?give:get).push(p);
+ renderTrade();
+ renderTradeSearch();
 }
 function addPlayer(side){
  const id=side==='give'?'giveSelect':'getSelect',el=document.getElementById(id),list=side==='give'?give:get;
